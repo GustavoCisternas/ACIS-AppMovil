@@ -1,0 +1,186 @@
+
+package com.example.ejercicio.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
+
+private val AzulACIS = Color(0xFF163C64)
+private val FondoACIS = Color(0xFFF5F8FC)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(navController: NavHostController) {
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "ACIS - Panel del técnico",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = AzulACIS,
+                    titleContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(FondoACIS)
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+
+            Text(
+                text = "¡Bienvenido!",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = AzulACIS
+            )
+
+            Text(
+                text = "Técnico de mantenimiento",
+                fontSize = 16.sp,
+                color = Color.Gray
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Resumen de órdenes de trabajo",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AzulACIS
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TarjetaResumen("05", "Asignadas", Modifier.weight(1f))
+                TarjetaResumen("02", "En proceso", Modifier.weight(1f))
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TarjetaResumen("03", "Completadas", Modifier.weight(1f))
+                TarjetaResumen("01", "Pendientes", Modifier.weight(1f))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Accesos rápidos",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AzulACIS
+            )
+
+            Button(
+                onClick = {
+                    navController.navigate("ordenes")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AzulACIS
+                ),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(
+                    text = "Mis órdenes de trabajo",
+                    modifier = Modifier.padding(8.dp)
+                )
+            }
+
+            OutlinedButton(
+                onClick = { },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Equipos y mantenimiento")
+            }
+
+            OutlinedButton(
+                onClick = { },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Mi perfil")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            TextButton(
+                onClick = {
+                    navController.navigate("login") {
+                        popUpTo("login") {
+                            inclusive = true
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Cerrar sesión", color = Color.Gray)
+            }
+        }
+    }
+}
+
+@Composable
+fun TarjetaResumen(
+    cantidad: String,
+    titulo: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 3.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = cantidad,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = AzulACIS
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = titulo,
+                fontSize = 13.sp,
+                color = Color.Gray
+            )
+        }
+    }
+}
