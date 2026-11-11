@@ -1,4 +1,22 @@
 package com.example.ejercicio.model
 
-class OrdenTrabajo {
-}
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "ordenes_trabajo")
+data class OrdenTrabajo(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val cliente: String,
+    val direccion: String,
+    val tipo: String,          // "Preventivo" o "Correctivo"
+    val prioridad: String,     // "Alta", "Media" o "Baja"
+    val estado: String = "Pendiente", // "Pendiente", "En proceso" o "Completada"
+    val tecnico: String,
+    val descripcion: String,
+    val diagnostico: String = "",
+    val fechaCreacion: Long = System.currentTimeMillis(),
+    val fotoUri: String? = null,       // la usaremos con la cámara
+    val latitud: Double? = null,       // las usaremos con el GPS
+    val longitud: Double? = null
+)
