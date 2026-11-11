@@ -1,20 +1,29 @@
-
 package com.example.ejercicio.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import com.example.ejercicio.OrdenesRepository
+import com.example.ejercicio.viewmodel.OrdenViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val AzulDetalle = Color(0xFF163C64)
 
@@ -22,39 +31,39 @@ private val AzulDetalle = Color(0xFF163C64)
 @Composable
 fun DetalleOrdenScreen(
     navController: NavHostController,
-    idOrden: String
+    idOrden: String,
+    viewModel: OrdenViewModel = viewModel()
 ) {
-    val cliente = when (idOrden) {
-        "OT-001" -> "Clínica Central"
-        "OT-002" -> "Supermercado Norte"
-        "OT-003" -> "Oficinas ACME"
-        else -> "Cliente no identificado"
-    }
+    val id = idOrden.toLongOrNull() ?: -1L
+    val orden by remember(id) { viewModel.obtenerOrden(id) }.collectAsState(initial = null)
+    val diagnostico by viewModel.diagnostico.collectAsState()
+    val errorDiagnostico by viewModel.errorDiagnostico.collectAsState()
+    var mensaje by remember { mutableStateOf("") }
 
-    val equipo = when (idOrden) {
-        "OT-001" -> "Aire acondicionado"
-        "OT-002" -> "Cámara frigorífica"
-        "OT-003" -> "Sistema de ventilación"
-        else -> "Equipo no identificado"
-    }
+    val actual = orden
+    val estado = actual?.estado ?: ""
 
-
-    val estado = OrdenesRepository.obtenerEstado(idOrden)
-
-    var mensaje by remember {
-        mutableStateOf("")
-    }
-
+    // El color del estado cambia con una animación suave
+    val colorEstado by animateColorAsState(
+        targetValue = when (estado) {
+            "Pendiente" -> Color(0xFFB7791F)
+            "En proceso" -> Color(0xFF1976D2)
+            else -> Color(0xFF228B55)
+        },
+        label = "colorEstado"
+    )
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Detalle de orden") },
                 navigationIcon = {
-                    TextButton(
-                        onClick = { navController.popBackStack() }
-                    ) {
-                        Text("←", color = Color.White)
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color.White
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -65,134 +74,166 @@ fun DetalleOrdenScreen(
         }
     ) { paddingValues ->
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF5F8FC))
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-
-            Text(
-                text = idOrden,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = AzulDetalle
-            )
-
-            Text(
-                text = "Estado: $estado",
-                fontSize = 16.sp,
-                color = when (estado) {
-                    "Pendiente" -> Color(0xFFB7791F)
-                    "En proceso" -> Color(0xFF1976D2)
-                    else -> Color(0xFF228B55)
-                }
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp)
+        if (actual == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Información del servicio",
-                        fontWeight = FontWeight.Bold,
-                        color = AzulDetalle,
-                        fontSize = 18.sp
-                    )
-
-                    Text("Cliente: $cliente")
-                    Text("Equipo: $equipo")
-                    Text("Tipo: Mantenimiento preventivo")
-                    Text("Fecha: 05/11/2026")
-                    Text("Ubicación: Concepción, Chile")
-                }
+                CircularProgressIndicator()
             }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp)
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFF5F8FC))
+                    .padding(paddingValues)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Descripción del trabajo",
-                        fontWeight = FontWeight.Bold,
-                        color = AzulDetalle,
-                        fontSize = 18.sp
-                    )
 
-                    Text(
-                        text = "Revisión general del equipo, " +
-                                "limpieza y comprobación " +
-                                "de su funcionamiento."
-                    )
-                }
-            }
-
-            if (estado == "Pendiente") {
-                Button(
-                    onClick = {
-                        OrdenesRepository.actualizarEstado(idOrden, "En proceso")
-                        mensaje = "Trabajo iniciado correctamente"
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AzulDetalle
-                    )
-                ) {
-                    Text("Iniciar trabajo")
-                }
-            }
-
-            if (estado == "En proceso") {
-                Button(
-                    onClick = {
-                        OrdenesRepository.actualizarEstado(
-                            idOrden,
-                            "Completada"
-                        )
-                        mensaje = "Trabajo finalizado correctamente"
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF228B55)
-                    )
-                ) {
-                    Text("Finalizar trabajo")
-                }
-            }
-
-
-            OutlinedButton(
-                onClick = {
-                    navController.navigate("evidencia/$idOrden")
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Registrar evidencia")
-            }
-
-            if (mensaje.isNotEmpty()) {
                 Text(
-                    text = mensaje,
-                    color = AzulDetalle,
-                    fontSize = 14.sp
+                    text = "OT-%03d".format(actual.id),
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AzulDetalle
                 )
+
+                Text(
+                    text = "Estado: $estado",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorEstado
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Información del servicio",
+                            fontWeight = FontWeight.Bold,
+                            color = AzulDetalle,
+                            fontSize = 18.sp
+                        )
+                        Text("Cliente: ${actual.cliente}")
+                        Text("Dirección: ${actual.direccion}")
+                        Text("Tipo: ${actual.tipo}")
+                        Text("Prioridad: ${actual.prioridad}")
+                        Text("Técnico: ${actual.tecnico}")
+                        Text(
+                            "Creada: " + SimpleDateFormat(
+                                "dd/MM/yyyy HH:mm",
+                                Locale.forLanguageTag("es-CL")
+                            ).format(Date(actual.fechaCreacion))
+                        )
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Descripción del trabajo",
+                            fontWeight = FontWeight.Bold,
+                            color = AzulDetalle,
+                            fontSize = 18.sp
+                        )
+                        Text(actual.descripcion)
+                    }
+                }
+
+                // Aparece solo cuando la OT ya tiene diagnóstico
+                AnimatedVisibility(visible = actual.diagnostico.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Diagnóstico",
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle,
+                                fontSize = 18.sp
+                            )
+                            Text(actual.diagnostico)
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = estado == "Pendiente") {
+                    Button(
+                        onClick = {
+                            viewModel.cambiarEstado(actual, "En proceso")
+                            mensaje = "Trabajo iniciado correctamente"
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulDetalle)
+                    ) {
+                        Text("Iniciar trabajo")
+                    }
+                }
+
+                // Para finalizar hay que escribir un diagnóstico válido
+                AnimatedVisibility(visible = estado == "En proceso") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CampoFormulario(
+                            valor = diagnostico,
+                            onCambio = viewModel::onDiagnosticoChange,
+                            etiqueta = "Diagnóstico del equipo",
+                            icono = Icons.Default.Build,
+                            error = errorDiagnostico,
+                            singleLine = false,
+                            minLines = 3
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.finalizarOrden(actual) {
+                                    mensaje = "Trabajo finalizado correctamente"
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF228B55)
+                            )
+                        ) {
+                            Text("Finalizar trabajo")
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { navController.navigate("evidencia/$idOrden") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Registrar evidencia")
+                }
+
+                AnimatedVisibility(visible = mensaje.isNotEmpty()) {
+                    Text(
+                        text = mensaje,
+                        color = AzulDetalle,
+                        fontSize = 14.sp
+                    )
+                }
             }
         }
     }
