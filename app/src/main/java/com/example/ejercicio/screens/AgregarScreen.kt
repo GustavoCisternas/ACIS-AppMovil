@@ -14,9 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +38,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.ejercicio.viewmodel.OrdenViewModel
 
+import androidx.compose.runtime.remember
+import com.example.ejercicio.model.Categorias
+import com.example.ejercicio.viewmodel.GestionViewModel
+
+
 private val AzulAgregar = Color(0xFF163C64)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +54,11 @@ fun AgregarScreen(
     val formulario by viewModel.formulario.collectAsState()
     val errores by viewModel.errores.collectAsState()
     val guardando by viewModel.guardando.collectAsState()
+
+// Los tipos de OT salen del catálogo (solo los activos)
+    val gestion: GestionViewModel = viewModel()
+    val tiposOt by remember { gestion.catalogoActivo(Categorias.TIPO_OT) }
+        .collectAsState(initial = emptyList())
 
     Scaffold(
         topBar = {
@@ -83,20 +91,13 @@ fun AgregarScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CampoFormulario(
-                valor = formulario.cliente,
-                onCambio = viewModel::onClienteChange,
-                etiqueta = "Cliente (local comercial)",
-                icono = Icons.Default.Business,
-                error = errores.cliente
-            )
-
-            CampoFormulario(
-                valor = formulario.direccion,
-                onCambio = viewModel::onDireccionChange,
-                etiqueta = "Dirección",
-                icono = Icons.Default.LocationOn,
-                error = errores.direccion
+            SelectorLocal(
+                navController = navController,
+                errorCliente = errores.cliente ?: errores.direccion,
+                onElegido = { cliente, direccion ->
+                    viewModel.onClienteChange(cliente)
+                    viewModel.onDireccionChange(direccion)
+                }
             )
 
             CampoFormulario(
@@ -119,7 +120,7 @@ fun AgregarScreen(
 
             Text("Tipo de mantención", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Preventivo", "Correctivo").forEach { opcion ->
+                (tiposOt.map { it.nombre }.ifEmpty { listOf("Preventivo", "Correctivo") }).forEach { opcion ->
                     FilterChip(
                         selected = formulario.tipo == opcion,
                         onClick = { viewModel.onTipoChange(opcion) },

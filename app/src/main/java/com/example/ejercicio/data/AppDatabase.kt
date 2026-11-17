@@ -8,19 +8,35 @@ import com.example.ejercicio.model.OrdenTrabajo
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.ejercicio.model.Evidencia
+import com.example.ejercicio.model.CatalogoItem
+import com.example.ejercicio.model.Cliente
+import com.example.ejercicio.model.Equipo
+import com.example.ejercicio.model.Local
 
 @Database(
     entities = [
         OrdenTrabajo::class,
-        Evidencia::class
+        Evidencia::class,
+        Cliente::class,
+        Local::class,
+        Equipo::class,
+        CatalogoItem::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun ordenTrabajoDao(): OrdenTrabajoDao
     abstract fun evidenciaDao(): EvidenciaDao
+
+    abstract fun clienteDao(): ClienteDao
+
+    abstract fun localDao(): LocalDao
+
+    abstract fun equipoDao(): EquipoDao
+
+    abstract fun catalogoDao(): CatalogoDao
 
 
     companion object {
@@ -58,6 +74,78 @@ abstract class AppDatabase : RoomDatabase() {
 
         }
 
+        // Versión 2 -> 3: clientes, locales, equipos y catálogos (HU-9, HU-10, HU-11)
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `clientes` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nombre` TEXT NOT NULL,
+                        `fechaCreacion` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `locales` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `clienteId` INTEGER NOT NULL,
+                        `nombre` TEXT NOT NULL,
+                        `direccion` TEXT NOT NULL,
+                        `administrador` TEXT NOT NULL,
+                        FOREIGN KEY(`clienteId`)
+                            REFERENCES `clientes`(`id`)
+                            ON UPDATE NO ACTION
+                            ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_locales_clienteId` ON `locales` (`clienteId`)"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `equipos` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `localId` INTEGER NOT NULL,
+                        `tipo` TEXT NOT NULL,
+                        `marca` TEXT NOT NULL,
+                        `modelo` TEXT NOT NULL,
+                        `ubicacion` TEXT NOT NULL,
+                        `ultimaMantencion` INTEGER,
+                        FOREIGN KEY(`localId`)
+                            REFERENCES `locales`(`id`)
+                            ON UPDATE NO ACTION
+                            ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_equipos_localId` ON `equipos` (`localId`)"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `catalogo_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `categoria` TEXT NOT NULL,
+                        `nombre` TEXT NOT NULL,
+                        `activo` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS `index_catalogo_items_categoria_nombre`
+                    ON `catalogo_items` (`categoria`, `nombre`)
+                    """.trimIndent()
+                )
+            }
+        }
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -65,7 +153,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "acis_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
 
                 INSTANCE = instance

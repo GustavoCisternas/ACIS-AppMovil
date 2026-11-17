@@ -27,13 +27,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ejercicio.util.SesionInactividad
 import kotlinx.coroutines.delay
 
+import com.example.ejercicio.screens.ClientesScreen
+import com.example.ejercicio.screens.EquiposScreen
+import com.example.ejercicio.screens.LocalesScreen
+import com.example.ejercicio.screens.CatalogosScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             //FigurasBox()
-           //EjercicioDos()
+            //EjercicioDos()
             //HomeScreen()
 
             val navController = rememberNavController()
@@ -104,6 +109,26 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             idOrden = idOrden
                         )
+                    }
+
+                    composable(route = "clientes") {
+                        ClientesScreen(navController)
+                    }
+
+                    composable(route = "locales/{clienteId}") { backStackEntry ->
+                        val clienteId = backStackEntry.arguments
+                            ?.getString("clienteId")?.toLongOrNull() ?: 0L
+                        LocalesScreen(navController, clienteId)
+                    }
+
+                    composable(route = "equipos/{localId}") { backStackEntry ->
+                        val localId = backStackEntry.arguments
+                            ?.getString("localId")?.toLongOrNull() ?: 0L
+                        EquiposScreen(navController, localId)
+                    }
+
+                    composable(route = "catalogos") {
+                        CatalogosScreen(navController)
                     }
 
 

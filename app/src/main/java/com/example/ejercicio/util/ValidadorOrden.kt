@@ -8,7 +8,7 @@ object ValidadorOrden {
     fun validarCliente(valor: String): String? = when {
         valor.isBlank() -> "El cliente es obligatorio"
         valor.trim().length < 3 -> "Debe tener al menos 3 caracteres"
-        valor.trim().length > 50 -> "Máximo 50 caracteres"
+        valor.trim().length > 100 -> "Máximo 100 caracteres"
         else -> null
     }
 
