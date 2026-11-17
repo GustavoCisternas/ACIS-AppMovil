@@ -128,6 +128,13 @@ fun HomeScreen(navController: NavHostController) {
             }
 
             OutlinedButton(
+                onClick = { navController.navigate("privacidad") },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Privacidad de datos")
+            }
+
+            OutlinedButton(
                 onClick = { },
                 modifier = Modifier.fillMaxWidth()
             ) {

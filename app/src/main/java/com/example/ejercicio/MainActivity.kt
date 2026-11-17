@@ -27,10 +27,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ejercicio.util.SesionInactividad
 import kotlinx.coroutines.delay
 
+//nuevos imports
 import com.example.ejercicio.screens.ClientesScreen
 import com.example.ejercicio.screens.EquiposScreen
 import com.example.ejercicio.screens.LocalesScreen
 import com.example.ejercicio.screens.CatalogosScreen
+import com.example.ejercicio.screens.PrivacidadScreen
+import com.example.ejercicio.util.RetencionDatos
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +45,11 @@ class MainActivity : ComponentActivity() {
             //HomeScreen()
 
             val navController = rememberNavController()
+
+            // HU-6: al abrir la app se eliminan los datos que ya superaron el plazo
+            LaunchedEffect(Unit) {
+                RetencionDatos.purgar(applicationContext)
+            }
 
             LaunchedEffect(Unit) {
                 while (true) {
@@ -129,6 +137,10 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "catalogos") {
                         CatalogosScreen(navController)
+                    }
+
+                    composable(route = "privacidad") {
+                        PrivacidadScreen(navController)
                     }
 
 

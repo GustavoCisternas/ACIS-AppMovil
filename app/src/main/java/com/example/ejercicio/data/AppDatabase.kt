@@ -38,6 +38,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun catalogoDao(): CatalogoDao
 
+    abstract fun retencionDao(): RetencionDao
+
 
     companion object {
 
