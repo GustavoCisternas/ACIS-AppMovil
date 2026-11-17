@@ -16,10 +16,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import com.example.ejercicio.model.Evidencia
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = AppDatabase.getDatabase(application).ordenTrabajoDao()
+    private val evidenciaDao =
+        AppDatabase.getDatabase(application).evidenciaDao()
 
     // Lista de órdenes: viene de la base de datos y se actualiza sola
     val ordenes: StateFlow<List<OrdenTrabajo>> = dao.obtenerTodas()
@@ -127,4 +131,65 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             onExito()
         }
     }
+
+    // Guarda la ruta de la fotografía en la orden de trabajo
+    fun guardarFotoOrden(
+        idOrden: Long,
+        rutaFoto: String,
+        onExito: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val orden = dao.obtenerPorId(idOrden).first()
+
+            if (orden != null) {
+                dao.actualizar(
+                    orden.copy(fotoUri = rutaFoto)
+                )
+                onExito()
+            }
+        }
+    }
+
+        // Obtener todas las evidencias de una orden
+        fun obtenerEvidencias(idOrden: Long): Flow<List<Evidencia>> {
+            return evidenciaDao.obtenerPorOrden(idOrden)
+        }
+
+        // Guardar una nueva evidencia con fotografía y observaciones
+
+    fun guardarEvidencia(
+        idOrden: Long,
+        rutaFoto: String,
+        observaciones: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val orden = dao.obtenerPorId(idOrden).first()
+
+                if (orden == null) {
+                    onError("No se encontró la orden de trabajo")
+                    return@launch
+                }
+
+                evidenciaDao.insertar(
+                    Evidencia(
+                        idOrden = idOrden,
+                        fotoUri = rutaFoto,
+                        observaciones = observaciones.trim()
+                    )
+                )
+
+                onExito()
+
+            } catch (e: Exception) {
+                onError(e.message ?: "Error desconocido al guardar")
+            }
+        }
+    }
+
+
+
+
 }
