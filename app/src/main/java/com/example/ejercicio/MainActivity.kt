@@ -18,6 +18,15 @@ import com.example.ejercicio.screens.HomeScreen
 import com.example.ejercicio.screens.DetalleOrdenScreen
 import com.example.ejercicio.screens.EvidenciaScreen
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.ejercicio.util.SesionInactividad
+import kotlinx.coroutines.delay
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,50 +38,76 @@ class MainActivity : ComponentActivity() {
 
             val navController = rememberNavController()
 
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(1000)
+                    val rutaActual = navController.currentDestination?.route
+                    if (rutaActual != null && rutaActual != "login" &&
+                        SesionInactividad.haExpirado()
+                    ) {
+                        SesionInactividad.cerradaPorInactividad = true
+                        navController.navigate("login") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    }
+                }
+            }
 
 
-            NavHost(
-                navController = navController,
-                startDestination = "login"
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                SesionInactividad.registrarActividad()
+                            }
+                        }
+                    }
             ) {
-                composable(route = "login") {
-                    LoginScreen(navController)
+                NavHost(
+                    navController = navController,
+                    startDestination = "login"
+                ) {
+                    composable(route = "login") {
+                        LoginScreen(navController)
+                    }
+
+                    composable(route = "home") {
+                        HomeScreen(navController)
+                    }
+
+                    composable(route = "agregar") {
+                        AgregarScreen(navController)
+                    }
+
+                    composable(route = "ordenes") {
+                        OrdenesScreen(navController)
+                    }
+
+                    composable(route = "detalle/{idOrden}") { backStackEntry ->
+                        val idOrden = backStackEntry.arguments
+                            ?.getString("idOrden") ?: ""
+
+                        DetalleOrdenScreen(
+                            navController = navController,
+                            idOrden = idOrden
+                        )
+                    }
+
+                    composable(route = "evidencia/{idOrden}") { backStackEntry ->
+                        val idOrden = backStackEntry.arguments
+                            ?.getString("idOrden") ?: ""
+
+                        EvidenciaScreen(
+                            navController = navController,
+                            idOrden = idOrden
+                        )
+                    }
+
+
                 }
-
-                composable(route = "home") {
-                    HomeScreen(navController)
-                }
-
-                composable(route = "agregar") {
-                    AgregarScreen(navController)
-                }
-
-                composable(route = "ordenes") {
-                    OrdenesScreen(navController)
-                }
-
-                composable(route = "detalle/{idOrden}") { backStackEntry ->
-                    val idOrden = backStackEntry.arguments
-                        ?.getString("idOrden") ?: ""
-
-                    DetalleOrdenScreen(
-                        navController = navController,
-                        idOrden = idOrden
-                    )
-                }
-
-                composable(route = "evidencia/{idOrden}") { backStackEntry ->
-                    val idOrden = backStackEntry.arguments
-                        ?.getString("idOrden") ?: ""
-
-                    EvidenciaScreen(
-                        navController = navController,
-                        idOrden = idOrden
-                    )
-                }
-
-
-
             }
 
 
