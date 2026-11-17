@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ejercicio.util.guardarFotografia
+import com.example.ejercicio.util.rememberPermisoCamara
 import com.example.ejercicio.viewmodel.OrdenViewModel
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,9 @@ fun EvidenciaScreen(
             mensaje = "No se capturó ninguna fotografía"
         }
     }
+
+    // HU-7: se explica y se pide el permiso de cámara antes de abrirla
+    val pedirPermisoCamara = rememberPermisoCamara()
 
     LaunchedEffect(idOrden) {
         val ordenId = idOrden.toLongOrNull()
@@ -170,7 +174,7 @@ fun EvidenciaScreen(
 
                     OutlinedButton(
                         onClick = {
-                            camaraLauncher.launch(null)
+                            pedirPermisoCamara { camaraLauncher.launch(null) }
                         }
                     ) {
                         Text("Agregar fotografía")
