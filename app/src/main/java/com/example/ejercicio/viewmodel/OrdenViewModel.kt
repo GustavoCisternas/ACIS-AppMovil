@@ -49,6 +49,73 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         _errores.update { it.copy(direccion = ValidadorOrden.validarDireccion(valor)) }
     }
 
+    fun onLocalChange(localId: Long?) {
+        _formulario.update {
+            it.copy(
+                localId = localId,
+                equipoId = null
+            )
+        }
+
+        _errores.update {
+            it.copy(
+                localId = ValidadorOrden.validarLocal(localId),
+                equipoId = null
+            )
+        }
+    }
+
+    fun onEquipoChange(equipoId: Long?) {
+        _formulario.update {
+            it.copy(equipoId = equipoId)
+        }
+
+        _errores.update {
+            it.copy(
+                equipoId = ValidadorOrden.validarEquipo(equipoId)
+            )
+        }
+    }
+
+
+    fun onFechaProgramadaChange(fecha: Long?) {
+        _formulario.update {
+            it.copy(fechaProgramada = fecha)
+        }
+
+        _errores.update {
+            it.copy(
+                fechaProgramada =
+                    ValidadorOrden.validarFechaProgramada(fecha)
+            )
+        }
+    }
+
+
+
+
+    fun limpiarSeleccionLocal() {
+        _formulario.update {
+            it.copy(
+                cliente = "",
+                direccion = "",
+                localId = null,
+                equipoId = null
+            )
+        }
+
+        _errores.update {
+            it.copy(
+                cliente = null,
+                direccion = null,
+                localId = null,
+                equipoId = null
+            )
+        }
+    }
+
+
+
     fun onTecnicoChange(valor: String) {
         _formulario.update { it.copy(tecnico = valor) }
         _errores.update { it.copy(tecnico = ValidadorOrden.validarTecnico(valor)) }
@@ -76,15 +143,49 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _guardando.value = true
             val f = _formulario.value
+
+            val localId = f.localId
+            val equipoId = f.equipoId
+
+            if (localId == null || equipoId == null) {
+                _guardando.value = false
+                return@launch
+            }
+
+
+            val equipoValido = AppDatabase.getDatabase(
+                getApplication()
+            ).equipoDao().contarEquipoEnLocal(
+                equipoId = equipoId,
+                localId = localId
+            ) > 0
+
+
+            if (!equipoValido) {
+                _errores.update {
+                    it.copy(
+                        equipoId = "El equipo no pertenece al local seleccionado"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
             dao.insertar(
+
                 OrdenTrabajo(
                     cliente = f.cliente.trim(),
                     direccion = f.direccion.trim(),
                     tipo = f.tipo,
                     prioridad = f.prioridad,
+                    estado = "Creada",
                     tecnico = f.tecnico.trim(),
-                    descripcion = f.descripcion.trim()
+                    descripcion = f.descripcion.trim(),
+                    localId = f.localId,
+                    equipoId = f.equipoId,
+                    fechaProgramada = f.fechaProgramada
                 )
+
             )
             _formulario.value = FormularioOrden()
             _errores.value = ErroresOrden()

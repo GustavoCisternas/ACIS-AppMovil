@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.flowOf
 fun SelectorLocal(
     navController: NavHostController,
     errorCliente: String?,
-    onElegido: (cliente: String, direccion: String) -> Unit,
+
+    onElegido: (cliente: String, direccion: String, localId: Long) -> Unit,
+    onLimpiarSeleccion: () -> Unit,
     gestion: GestionViewModel = viewModel()
 ) {
     val clientes by gestion.clientes.collectAsState()
@@ -62,6 +64,9 @@ fun SelectorLocal(
                             clienteId = cliente.id
                             localId = null
                             direccion = ""
+
+                            onLimpiarSeleccion()
+
                         },
                         label = { Text(cliente.nombre) }
                     )
@@ -89,7 +94,13 @@ fun SelectorLocal(
                                 direccion = local.direccion
                                 val nombreCliente =
                                     clientes.firstOrNull { it.id == clienteId }?.nombre ?: ""
-                                onElegido("$nombreCliente - ${local.nombre}", local.direccion)
+
+                                onElegido(
+                                    "$nombreCliente - ${local.nombre}",
+                                    local.direccion,
+                                    local.id
+                                )
+
                             },
                             label = { Text(local.nombre) }
                         )

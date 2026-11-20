@@ -22,7 +22,7 @@ import com.example.ejercicio.model.Local
         Equipo::class,
         CatalogoItem::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -148,6 +148,21 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN localId INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN equipoId INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN fechaProgramada INTEGER"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -155,7 +170,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "acis_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4
+                    )
                     .build()
 
                 INSTANCE = instance

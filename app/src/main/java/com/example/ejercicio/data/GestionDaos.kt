@@ -39,6 +39,17 @@ interface EquipoDao {
     @Query("SELECT * FROM equipos WHERE localId = :localId ORDER BY tipo COLLATE NOCASE, marca COLLATE NOCASE")
     fun obtenerPorLocal(localId: Long): Flow<List<Equipo>>
 
+
+    @Query("""
+    SELECT COUNT(*) FROM equipos
+    WHERE id = :equipoId AND localId = :localId
+""")
+    suspend fun contarEquipoEnLocal(
+        equipoId: Long,
+        localId: Long
+    ): Int
+
+
     @Insert
     suspend fun insertar(equipo: Equipo): Long
 }

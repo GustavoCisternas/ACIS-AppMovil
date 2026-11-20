@@ -18,5 +18,10 @@ data class OrdenTrabajo(
     val fechaCreacion: Long = System.currentTimeMillis(),
     val fotoUri: String? = null,       // la usaremos con la cámara
     val latitud: Double? = null,       // las usaremos con el GPS
-    val longitud: Double? = null
+
+    val longitud: Double? = null,
+    val localId: Long? = null,
+    val equipoId: Long? = null,
+    val fechaProgramada: Long? = null
+
 )
