@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import com.example.ejercicio.model.Evidencia
+import java.util.Calendar
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -78,18 +79,24 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
+
     fun onFechaProgramadaChange(fecha: Long?) {
         _formulario.update {
-            it.copy(fechaProgramada = fecha)
+            it.copy(
+                fechaProgramada = fecha,
+                tecnico = ""
+            )
         }
 
         _errores.update {
             it.copy(
                 fechaProgramada =
-                    ValidadorOrden.validarFechaProgramada(fecha)
+                    ValidadorOrden.validarFechaProgramada(fecha),
+                tecnico = null
             )
         }
     }
+
 
 
 
@@ -171,7 +178,65 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            // HU-15: comprobar disponibilidad antes de guardar
+            val fechaProgramada = f.fechaProgramada
+
+            if (fechaProgramada == null) {
+                _errores.update {
+                    it.copy(
+                        fechaProgramada = "Selecciona una fecha programada"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
+            // Convertir la fecha del DatePicker (UTC)
+            // al inicio del día en hora local
+            val calendarioUtc = Calendar.getInstance(
+                java.util.TimeZone.getTimeZone("UTC")
+            ).apply {
+                timeInMillis = fechaProgramada
+            }
+
+            val inicioLocal = Calendar.getInstance().apply {
+                clear()
+                set(
+                    calendarioUtc.get(Calendar.YEAR),
+                    calendarioUtc.get(Calendar.MONTH),
+                    calendarioUtc.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+
+            val finLocal = (inicioLocal.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+
+            val tecnicosDisponibles = AppDatabase.getDatabase(
+                getApplication()
+            ).tecnicoDao().obtenerTecnicosDisponibles(
+                inicioDia = inicioLocal.timeInMillis,
+                finDia = finLocal.timeInMillis
+            ).first()
+
+            // Solo se permite guardar con un técnico disponible
+            val tecnicoValido = tecnicosDisponibles.any {
+                it.nombre == f.tecnico.trim()
+            }
+
+            if (!tecnicoValido) {
+                _errores.update {
+                    it.copy(
+                        tecnico = "El técnico no está disponible para la fecha seleccionada"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
+
             dao.insertar(
+
 
                 OrdenTrabajo(
                     cliente = f.cliente.trim(),

@@ -60,6 +60,13 @@ import java.util.Date
 import java.util.Locale
 
 
+import com.example.ejercicio.data.AppDatabase
+import com.example.ejercicio.model.Tecnico
+import java.util.Calendar
+import java.util.TimeZone
+
+
+
 
 
 private val AzulAgregar = Color(0xFF163C64)
@@ -73,6 +80,47 @@ fun AgregarScreen(
     val formulario by viewModel.formulario.collectAsState()
     val errores by viewModel.errores.collectAsState()
     val guardando by viewModel.guardando.collectAsState()
+
+
+    val tecnicoDao = remember {
+        AppDatabase.getDatabase(
+            navController.context.applicationContext
+        ).tecnicoDao()
+    }
+
+    val flujoTecnicosDisponibles = remember(formulario.fechaProgramada) {
+        formulario.fechaProgramada?.let { fechaUtc ->
+
+            val calendarioUtc = Calendar.getInstance(
+                TimeZone.getTimeZone("UTC")
+            ).apply {
+                timeInMillis = fechaUtc
+            }
+
+            val inicioLocal = Calendar.getInstance().apply {
+                clear()
+                set(
+                    calendarioUtc.get(Calendar.YEAR),
+                    calendarioUtc.get(Calendar.MONTH),
+                    calendarioUtc.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+
+            val finLocal = (inicioLocal.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+
+            tecnicoDao.obtenerTecnicosDisponibles(
+                inicioDia = inicioLocal.timeInMillis,
+                finDia = finLocal.timeInMillis
+            )
+        } ?: flowOf(emptyList<Tecnico>())
+    }
+
+    val tecnicosDisponibles by flujoTecnicosDisponibles.collectAsState(
+        initial = emptyList()
+    )
+
 
     var mostrarCalendario by remember {
         mutableStateOf(false)
@@ -261,13 +309,47 @@ fun AgregarScreen(
 
 
 
-            CampoFormulario(
-                valor = formulario.tecnico,
-                onCambio = viewModel::onTecnicoChange,
-                etiqueta = "Técnico asignado",
-                icono = Icons.Default.Person,
-                error = errores.tecnico
+
+            Text(
+                text = "Técnico asignado",
+                fontWeight = FontWeight.SemiBold
             )
+
+            if (formulario.fechaProgramada == null) {
+                Text(
+                    text = "Primero selecciona una fecha programada",
+                    color = Color.Gray
+                )
+            } else if (tecnicosDisponibles.isEmpty()) {
+                Text(
+                    text = "No hay técnicos disponibles para esta fecha",
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tecnicosDisponibles.forEach { tecnico ->
+                        FilterChip(
+                            selected = formulario.tecnico == tecnico.nombre,
+                            onClick = {
+                                viewModel.onTecnicoChange(tecnico.nombre)
+                            },
+                            label = {
+                                Text(tecnico.nombre)
+                            }
+                        )
+                    }
+                }
+            }
+
+            errores.tecnico?.let { mensaje ->
+                Text(
+                    text = mensaje,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
 
             CampoFormulario(
                 valor = formulario.descripcion,

@@ -33,6 +33,7 @@ import com.example.ejercicio.screens.EquiposScreen
 import com.example.ejercicio.screens.LocalesScreen
 import com.example.ejercicio.screens.CatalogosScreen
 import com.example.ejercicio.screens.PrivacidadScreen
+import com.example.ejercicio.screens.DisponibilidadScreen
 import com.example.ejercicio.util.RetencionDatos
 
 class MainActivity : ComponentActivity() {
@@ -142,6 +143,14 @@ class MainActivity : ComponentActivity() {
                     composable(route = "privacidad") {
                         PrivacidadScreen(navController)
                     }
+
+
+
+                    composable(route = "disponibilidad") {
+                        DisponibilidadScreen(navController)
+                    }
+
+
 
 
                 }

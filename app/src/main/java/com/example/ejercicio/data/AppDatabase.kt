@@ -13,6 +13,11 @@ import com.example.ejercicio.model.Cliente
 import com.example.ejercicio.model.Equipo
 import com.example.ejercicio.model.Local
 
+import com.example.ejercicio.model.Tecnico
+import com.example.ejercicio.model.DisponibilidadTecnico
+
+
+
 @Database(
     entities = [
         OrdenTrabajo::class,
@@ -20,11 +25,14 @@ import com.example.ejercicio.model.Local
         Cliente::class,
         Local::class,
         Equipo::class,
-        CatalogoItem::class
+        CatalogoItem::class,
+        Tecnico::class,
+        DisponibilidadTecnico::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
+
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun ordenTrabajoDao(): OrdenTrabajoDao
@@ -39,6 +47,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun catalogoDao(): CatalogoDao
 
     abstract fun retencionDao(): RetencionDao
+
+    abstract fun tecnicoDao(): TecnicoDao
 
 
     companion object {
@@ -173,7 +183,8 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(
                         MIGRATION_1_2,
                         MIGRATION_2_3,
-                        MIGRATION_3_4
+                        MIGRATION_3_4,
+                        MIGRATION_4_5
                     )
                     .build()
 
@@ -181,5 +192,46 @@ abstract class AppDatabase : RoomDatabase() {
                 instance
             }
         }
+
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS `tecnicos` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `nombre` TEXT NOT NULL,
+                `activo` INTEGER NOT NULL
+            )
+            """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS `disponibilidad_tecnicos` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `tecnicoId` INTEGER NOT NULL,
+                `fecha` INTEGER NOT NULL,
+                `disponible` INTEGER NOT NULL,
+                `motivo` TEXT NOT NULL,
+                FOREIGN KEY(`tecnicoId`)
+                    REFERENCES `tecnicos`(`id`)
+                    ON UPDATE NO ACTION
+                    ON DELETE CASCADE
+            )
+            """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            `index_disponibilidad_tecnicos_tecnicoId_fecha`
+            ON `disponibilidad_tecnicos` (`tecnicoId`, `fecha`)
+            """.trimIndent()
+                )
+            }
+        }
+
     }
 }

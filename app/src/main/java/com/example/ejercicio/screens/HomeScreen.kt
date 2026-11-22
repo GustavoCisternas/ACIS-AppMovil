@@ -127,6 +127,17 @@ fun HomeScreen(navController: NavHostController) {
                 Text("Catálogos")
             }
 
+
+            OutlinedButton(
+                onClick = {
+                    navController.navigate("disponibilidad")
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Disponibilidad de técnicos")
+            }
+
+
             OutlinedButton(
                 onClick = { navController.navigate("privacidad") },
                 modifier = Modifier.fillMaxWidth()
