@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.example.ejercicio.util.SesionInactividad
+import com.example.ejercicio.util.SesionUsuario
 
 @Composable
 fun LoginScreen(navController: NavHostController) {
@@ -93,12 +94,17 @@ fun LoginScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
+
             onClick = {
+                // HU-16: registrar quién inició sesión
+                SesionUsuario.iniciarSesion(usuario)
+
                 SesionInactividad.cerradaPorInactividad = false
                 SesionInactividad.registrarActividad()
-                // Navegación de prueba para el mockup
+
                 navController.navigate("home")
             },
+
             modifier = Modifier.fillMaxWidth(),
             enabled = usuario.isNotBlank() &&
                     contrasena.isNotBlank(),

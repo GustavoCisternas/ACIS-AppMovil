@@ -29,7 +29,7 @@ import com.example.ejercicio.model.DisponibilidadTecnico
         Tecnico::class,
         DisponibilidadTecnico::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 
@@ -173,6 +173,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN asignadoPor TEXT"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN fechaAsignacion INTEGER"
+                )
+            }
+        }
+
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -184,7 +199,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_1_2,
                         MIGRATION_2_3,
                         MIGRATION_3_4,
-                        MIGRATION_4_5
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
                     )
                     .build()
 

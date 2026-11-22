@@ -355,6 +355,90 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // HU-16: asignar una orden a un técnico disponible
+    fun asignarOrden(
+        idOrden: Long,
+        tecnicoId: Long,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val orden = dao.obtenerPorId(idOrden).first()
+
+                if (orden == null) {
+                    onError("No se encontró la orden de trabajo")
+                    return@launch
+                }
+
+                if (orden.estado != "Creada") {
+                    onError("Esta orden ya no permite asignación")
+                    return@launch
+                }
+
+                val fecha = orden.fechaProgramada
+
+                if (fecha == null) {
+                    onError("La orden no tiene fecha programada")
+                    return@launch
+                }
+
+                val (inicioDia, finDia) =
+                    com.example.ejercicio.util.Fechas
+                        .rangoDiaLocalDesdeUtc(fecha)
+
+                val tecnicoDao = AppDatabase
+                    .getDatabase(getApplication())
+                    .tecnicoDao()
+
+                val disponibles =
+                    tecnicoDao.obtenerTecnicosDisponibles(
+                        inicioDia = inicioDia,
+                        finDia = finDia
+                    ).first()
+
+                val tecnico = disponibles.find {
+                    it.id == tecnicoId
+                }
+
+                if (tecnico == null) {
+                    onError(
+                        "El técnico ya no está disponible para esta fecha"
+                    )
+                    return@launch
+                }
+
+                val responsable =
+                    com.example.ejercicio.util.SesionUsuario
+                        .usuarioActual
+
+                if (responsable.isNullOrBlank()) {
+                    onError("No hay una sesión activa")
+                    return@launch
+                }
+
+                val filasActualizadas = dao.asignarOrden(
+                    ordenId = idOrden,
+                    tecnico = tecnico.nombre,
+                    asignadoPor = responsable,
+                    fechaAsignacion = System.currentTimeMillis()
+                )
+
+                if (filasActualizadas > 0) {
+                    onExito()
+                } else {
+                    onError("No se pudo asignar la orden")
+                }
+
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al asignar la orden"
+                )
+            }
+        }
+    }
+
+
 
 
 

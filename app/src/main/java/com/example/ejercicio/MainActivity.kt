@@ -36,6 +36,9 @@ import com.example.ejercicio.screens.PrivacidadScreen
 import com.example.ejercicio.screens.DisponibilidadScreen
 import com.example.ejercicio.util.RetencionDatos
 
+import com.example.ejercicio.util.SesionUsuario
+import com.example.ejercicio.screens.AsignarOrdenScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,14 +59,20 @@ class MainActivity : ComponentActivity() {
                 while (true) {
                     delay(1000)
                     val rutaActual = navController.currentDestination?.route
+
                     if (rutaActual != null && rutaActual != "login" &&
                         SesionInactividad.haExpirado()
                     ) {
+                        // HU-16: eliminar el usuario al cerrar la sesión
+                        SesionUsuario.cerrarSesion()
+
                         SesionInactividad.cerradaPorInactividad = true
+
                         navController.navigate("login") {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
                     }
+
                 }
             }
 
@@ -109,6 +118,20 @@ class MainActivity : ComponentActivity() {
                             idOrden = idOrden
                         )
                     }
+
+
+                    composable(route = "asignar/{idOrden}") { backStackEntry ->
+
+                        val idOrden = backStackEntry.arguments
+                            ?.getString("idOrden")
+                            ?.toLongOrNull() ?: 0L
+
+                        AsignarOrdenScreen(
+                            navController = navController,
+                            idOrden = idOrden
+                        )
+                    }
+
 
                     composable(route = "evidencia/{idOrden}") { backStackEntry ->
                         val idOrden = backStackEntry.arguments

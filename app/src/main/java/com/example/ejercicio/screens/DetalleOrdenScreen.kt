@@ -144,6 +144,23 @@ fun DetalleOrdenScreen(
                         Text("Tipo: ${actual.tipo}")
                         Text("Prioridad: ${actual.prioridad}")
                         Text("Técnico: ${actual.tecnico}")
+                        // HU-16: información de la asignación
+                        actual.asignadoPor?.let { usuario ->
+                            Text("Asignado por: $usuario")
+                        }
+
+                        actual.fechaAsignacion?.let { fecha ->
+                            val formatoAsignacion = SimpleDateFormat(
+                                "dd/MM/yyyy HH:mm",
+                                Locale.forLanguageTag("es-CL")
+                            )
+
+                            Text(
+                                "Fecha de asignación: ${
+                                    formatoAsignacion.format(Date(fecha))
+                                }"
+                            )
+                        }
                         equipoSeleccionado?.let { equipo ->
                             Text(
                                 "Equipo: ${equipo.tipo} - ${equipo.marca} ${equipo.modelo}"
@@ -213,7 +230,26 @@ fun DetalleOrdenScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = estado == "Pendiente") {
+                // HU-16: permitir asignar una OT creada
+                AnimatedVisibility(visible = estado == "Creada") {
+                    Button(
+                        onClick = {
+                            navController.navigate("asignar/${actual.id}")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AzulDetalle
+                        )
+                    ) {
+                        Text("Asignar técnico")
+                    }
+                }
+
+
+                // HU-16: permitir iniciar una orden después de asignarla
+                AnimatedVisibility(
+                    visible = estado == "Pendiente" || estado == "Asignada"
+                ) {
                     Button(
                         onClick = {
                             viewModel.cambiarEstado(actual, "En proceso")
