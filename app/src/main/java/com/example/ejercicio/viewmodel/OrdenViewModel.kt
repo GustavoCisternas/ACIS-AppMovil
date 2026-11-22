@@ -16,10 +16,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import com.example.ejercicio.model.Evidencia
+import java.util.Calendar
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = AppDatabase.getDatabase(application).ordenTrabajoDao()
+    private val evidenciaDao =
+        AppDatabase.getDatabase(application).evidenciaDao()
 
     // Lista de órdenes: viene de la base de datos y se actualiza sola
     val ordenes: StateFlow<List<OrdenTrabajo>> = dao.obtenerTodas()
@@ -44,6 +49,79 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         _formulario.update { it.copy(direccion = valor) }
         _errores.update { it.copy(direccion = ValidadorOrden.validarDireccion(valor)) }
     }
+
+    fun onLocalChange(localId: Long?) {
+        _formulario.update {
+            it.copy(
+                localId = localId,
+                equipoId = null
+            )
+        }
+
+        _errores.update {
+            it.copy(
+                localId = ValidadorOrden.validarLocal(localId),
+                equipoId = null
+            )
+        }
+    }
+
+    fun onEquipoChange(equipoId: Long?) {
+        _formulario.update {
+            it.copy(equipoId = equipoId)
+        }
+
+        _errores.update {
+            it.copy(
+                equipoId = ValidadorOrden.validarEquipo(equipoId)
+            )
+        }
+    }
+
+
+
+    fun onFechaProgramadaChange(fecha: Long?) {
+        _formulario.update {
+            it.copy(
+                fechaProgramada = fecha,
+                tecnico = ""
+            )
+        }
+
+        _errores.update {
+            it.copy(
+                fechaProgramada =
+                    ValidadorOrden.validarFechaProgramada(fecha),
+                tecnico = null
+            )
+        }
+    }
+
+
+
+
+
+    fun limpiarSeleccionLocal() {
+        _formulario.update {
+            it.copy(
+                cliente = "",
+                direccion = "",
+                localId = null,
+                equipoId = null
+            )
+        }
+
+        _errores.update {
+            it.copy(
+                cliente = null,
+                direccion = null,
+                localId = null,
+                equipoId = null
+            )
+        }
+    }
+
+
 
     fun onTecnicoChange(valor: String) {
         _formulario.update { it.copy(tecnico = valor) }
@@ -72,15 +150,107 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _guardando.value = true
             val f = _formulario.value
+
+            val localId = f.localId
+            val equipoId = f.equipoId
+
+            if (localId == null || equipoId == null) {
+                _guardando.value = false
+                return@launch
+            }
+
+
+            val equipoValido = AppDatabase.getDatabase(
+                getApplication()
+            ).equipoDao().contarEquipoEnLocal(
+                equipoId = equipoId,
+                localId = localId
+            ) > 0
+
+
+            if (!equipoValido) {
+                _errores.update {
+                    it.copy(
+                        equipoId = "El equipo no pertenece al local seleccionado"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
+            // HU-15: comprobar disponibilidad antes de guardar
+            val fechaProgramada = f.fechaProgramada
+
+            if (fechaProgramada == null) {
+                _errores.update {
+                    it.copy(
+                        fechaProgramada = "Selecciona una fecha programada"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
+            // Convertir la fecha del DatePicker (UTC)
+            // al inicio del día en hora local
+            val calendarioUtc = Calendar.getInstance(
+                java.util.TimeZone.getTimeZone("UTC")
+            ).apply {
+                timeInMillis = fechaProgramada
+            }
+
+            val inicioLocal = Calendar.getInstance().apply {
+                clear()
+                set(
+                    calendarioUtc.get(Calendar.YEAR),
+                    calendarioUtc.get(Calendar.MONTH),
+                    calendarioUtc.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+
+            val finLocal = (inicioLocal.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+
+            val tecnicosDisponibles = AppDatabase.getDatabase(
+                getApplication()
+            ).tecnicoDao().obtenerTecnicosDisponibles(
+                inicioDia = inicioLocal.timeInMillis,
+                finDia = finLocal.timeInMillis
+            ).first()
+
+            // Solo se permite guardar con un técnico disponible
+            val tecnicoValido = tecnicosDisponibles.any {
+                it.nombre == f.tecnico.trim()
+            }
+
+            if (!tecnicoValido) {
+                _errores.update {
+                    it.copy(
+                        tecnico = "El técnico no está disponible para la fecha seleccionada"
+                    )
+                }
+                _guardando.value = false
+                return@launch
+            }
+
+
             dao.insertar(
+
+
                 OrdenTrabajo(
                     cliente = f.cliente.trim(),
                     direccion = f.direccion.trim(),
                     tipo = f.tipo,
                     prioridad = f.prioridad,
+                    estado = "Creada",
                     tecnico = f.tecnico.trim(),
-                    descripcion = f.descripcion.trim()
+                    descripcion = f.descripcion.trim(),
+                    localId = f.localId,
+                    equipoId = f.equipoId,
+                    fechaProgramada = f.fechaProgramada
                 )
+
             )
             _formulario.value = FormularioOrden()
             _errores.value = ErroresOrden()
@@ -127,4 +297,65 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             onExito()
         }
     }
+
+    // Guarda la ruta de la fotografía en la orden de trabajo
+    fun guardarFotoOrden(
+        idOrden: Long,
+        rutaFoto: String,
+        onExito: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val orden = dao.obtenerPorId(idOrden).first()
+
+            if (orden != null) {
+                dao.actualizar(
+                    orden.copy(fotoUri = rutaFoto)
+                )
+                onExito()
+            }
+        }
+    }
+
+        // Obtener todas las evidencias de una orden
+        fun obtenerEvidencias(idOrden: Long): Flow<List<Evidencia>> {
+            return evidenciaDao.obtenerPorOrden(idOrden)
+        }
+
+        // Guardar una nueva evidencia con fotografía y observaciones
+
+    fun guardarEvidencia(
+        idOrden: Long,
+        rutaFoto: String,
+        observaciones: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val orden = dao.obtenerPorId(idOrden).first()
+
+                if (orden == null) {
+                    onError("No se encontró la orden de trabajo")
+                    return@launch
+                }
+
+                evidenciaDao.insertar(
+                    Evidencia(
+                        idOrden = idOrden,
+                        fotoUri = rutaFoto,
+                        observaciones = observaciones.trim()
+                    )
+                )
+
+                onExito()
+
+            } catch (e: Exception) {
+                onError(e.message ?: "Error desconocido al guardar")
+            }
+        }
+    }
+
+
+
+
 }

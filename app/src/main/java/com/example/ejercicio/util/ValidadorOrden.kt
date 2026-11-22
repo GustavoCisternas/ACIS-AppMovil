@@ -8,7 +8,7 @@ object ValidadorOrden {
     fun validarCliente(valor: String): String? = when {
         valor.isBlank() -> "El cliente es obligatorio"
         valor.trim().length < 3 -> "Debe tener al menos 3 caracteres"
-        valor.trim().length > 50 -> "Máximo 50 caracteres"
+        valor.trim().length > 100 -> "Máximo 100 caracteres"
         else -> null
     }
 
@@ -38,11 +38,34 @@ object ValidadorOrden {
         else -> null
     }
 
+
+    fun validarLocal(localId: Long?): String? = when {
+        localId == null || localId <= 0L -> "Debes seleccionar un local"
+        else -> null
+    }
+
+    fun validarEquipo(equipoId: Long?): String? = when {
+        equipoId == null || equipoId <= 0L -> "Debes seleccionar un equipo"
+        else -> null
+    }
+
+    fun validarFechaProgramada(fecha: Long?): String? = when {
+        fecha == null -> "Debes seleccionar una fecha para la OT"
+        fecha <= 0L -> "La fecha seleccionada no es válida"
+        else -> null
+    }
+
+
     // Revisa todos los campos de una vez (al presionar "Guardar")
+
     fun validarTodo(f: FormularioOrden): ErroresOrden = ErroresOrden(
         cliente = validarCliente(f.cliente),
         direccion = validarDireccion(f.direccion),
         tecnico = validarTecnico(f.tecnico),
-        descripcion = validarDescripcion(f.descripcion)
+        descripcion = validarDescripcion(f.descripcion),
+        localId = validarLocal(f.localId),
+        equipoId = validarEquipo(f.equipoId),
+        fechaProgramada = validarFechaProgramada(f.fechaProgramada)
     )
+
 }

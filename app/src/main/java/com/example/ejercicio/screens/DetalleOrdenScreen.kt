@@ -24,6 +24,9 @@ import com.example.ejercicio.viewmodel.OrdenViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ejercicio.viewmodel.GestionViewModel
+import com.example.ejercicio.model.Equipo
+import kotlinx.coroutines.flow.flowOf
 
 private val AzulDetalle = Color(0xFF163C64)
 
@@ -43,6 +46,18 @@ fun DetalleOrdenScreen(
     val actual = orden
     val estado = actual?.estado ?: ""
 
+    val gestion: GestionViewModel = viewModel()
+
+    val flujoEquipos = remember(actual?.localId) {
+        actual?.localId?.let { gestion.equipos(it) }
+            ?: flowOf(emptyList<Equipo>())
+    }
+
+    val equipos by flujoEquipos.collectAsState(initial = emptyList())
+
+    val equipoSeleccionado = equipos.firstOrNull {
+        it.id == actual?.equipoId
+    }
     // El color del estado cambia con una animación suave
     val colorEstado by animateColorAsState(
         targetValue = when (estado) {
@@ -129,6 +144,25 @@ fun DetalleOrdenScreen(
                         Text("Tipo: ${actual.tipo}")
                         Text("Prioridad: ${actual.prioridad}")
                         Text("Técnico: ${actual.tecnico}")
+                        equipoSeleccionado?.let { equipo ->
+                            Text(
+                                "Equipo: ${equipo.tipo} - ${equipo.marca} ${equipo.modelo}"
+                            )
+                        }
+
+                        actual.fechaProgramada?.let { fecha ->
+                            val formatoFecha = SimpleDateFormat(
+                                "dd/MM/yyyy",
+                                Locale.forLanguageTag("es-CL")
+                            ).apply {
+                                timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            }
+
+                            Text(
+                                "Fecha programada: ${formatoFecha.format(Date(fecha))}"
+                            )
+                        }
+
                         Text(
                             "Creada: " + SimpleDateFormat(
                                 "dd/MM/yyyy HH:mm",
