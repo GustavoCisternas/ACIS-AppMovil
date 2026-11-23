@@ -246,6 +246,27 @@ fun DetalleOrdenScreen(
                 }
 
 
+                // HU-17: reasignar una orden no ejecutada
+                AnimatedVisibility(
+                    visible = estado == "Asignada"
+                ) {
+                    Button(
+                        onClick = {
+                            navController.navigate(
+                                "reasignar/${actual.id}"
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AzulDetalle
+                        )
+                    ) {
+                        Text("Reasignar técnico")
+                    }
+                }
+
+
+
                 // HU-16: permitir iniciar una orden después de asignarla
                 AnimatedVisibility(
                     visible = estado == "Pendiente" || estado == "Asignada"

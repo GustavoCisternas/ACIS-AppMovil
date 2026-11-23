@@ -17,6 +17,10 @@ import com.example.ejercicio.model.Tecnico
 import com.example.ejercicio.model.DisponibilidadTecnico
 
 
+import com.example.ejercicio.model.HistorialReasignacion
+
+
+
 
 @Database(
     entities = [
@@ -27,9 +31,12 @@ import com.example.ejercicio.model.DisponibilidadTecnico
         Equipo::class,
         CatalogoItem::class,
         Tecnico::class,
-        DisponibilidadTecnico::class
+        DisponibilidadTecnico::class,
+        HistorialReasignacion::class
+
+
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 
@@ -49,6 +56,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun retencionDao(): RetencionDao
 
     abstract fun tecnicoDao(): TecnicoDao
+
+    abstract fun historialReasignacionDao(): HistorialReasignacionDao
+
 
 
     companion object {
@@ -187,6 +197,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS `historial_reasignaciones` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `ordenId` INTEGER NOT NULL,
+                `tecnicoAnterior` TEXT NOT NULL,
+                `tecnicoNuevo` TEXT NOT NULL,
+                `reasignadoPor` TEXT NOT NULL,
+                `fechaReasignacion` INTEGER NOT NULL,
+                FOREIGN KEY(`ordenId`)
+                    REFERENCES `ordenes_trabajo`(`id`)
+                    ON UPDATE NO ACTION
+                    ON DELETE CASCADE
+            )
+            """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+            CREATE INDEX IF NOT EXISTS
+            `index_historial_reasignaciones_ordenId`
+            ON `historial_reasignaciones` (`ordenId`)
+            """.trimIndent()
+                )
+            }
+        }
+
+
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -200,7 +240,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
 

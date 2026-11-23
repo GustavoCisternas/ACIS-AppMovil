@@ -20,7 +20,22 @@ import kotlinx.coroutines.flow.first
 import com.example.ejercicio.model.Evidencia
 import java.util.Calendar
 
+import androidx.room.withTransaction
+import com.example.ejercicio.model.HistorialReasignacion
+import com.example.ejercicio.util.SesionUsuario
+import com.example.ejercicio.util.Fechas
+
+
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
+
+
+    private val database = AppDatabase.getDatabase(application)
+
+    private val historialReasignacionDao =
+        database.historialReasignacionDao()
+
+    private val tecnicoDao = database.tecnicoDao()
+
 
     private val dao = AppDatabase.getDatabase(application).ordenTrabajoDao()
     private val evidenciaDao =
@@ -438,6 +453,78 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
+    // HU-17: reasignar una orden y guardar su historial
+    fun reasignarOrden(
+        idOrden: Long,
+        nuevoTecnicoId: Long,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                database.withTransaction {
+                    val orden = dao.obtenerPorId(idOrden).first()
+                        ?: error("No se encontró la orden de trabajo")
+
+                    check(orden.estado == "Asignada") {
+                        "Solo se pueden reasignar órdenes que aún no se ejecutan"
+                    }
+
+                    val fecha = orden.fechaProgramada
+                        ?: error("La orden no tiene fecha programada")
+
+                    val (inicioDia, finDia) =
+                        Fechas.rangoDiaLocalDesdeUtc(fecha)
+
+                    val disponibles = tecnicoDao
+                        .obtenerTecnicosDisponibles(inicioDia, finDia)
+                        .first()
+
+                    val nuevoTecnico = disponibles.find {
+                        it.id == nuevoTecnicoId
+                    } ?: error(
+                        "El técnico seleccionado no está disponible"
+                    )
+
+                    check(
+                        orden.tecnico.trim() != nuevoTecnico.nombre.trim()
+                    ) {
+                        "La orden ya está asignada a este técnico"
+                    }
+
+                    val usuario = SesionUsuario.usuarioActual
+                        ?.takeIf { it.isNotBlank() }
+                        ?: error("Debes iniciar sesión nuevamente")
+
+                    val filasActualizadas = dao.reasignarTecnico(
+                        ordenId = idOrden,
+                        tecnicoNuevo = nuevoTecnico.nombre
+                    )
+
+                    check(filasActualizadas == 1) {
+                        "No se pudo actualizar la orden"
+                    }
+
+                    historialReasignacionDao.insertar(
+                        HistorialReasignacion(
+                            ordenId = idOrden,
+                            tecnicoAnterior = orden.tecnico,
+                            tecnicoNuevo = nuevoTecnico.nombre,
+                            reasignadoPor = usuario
+                        )
+                    )
+                }
+
+                onExito()
+
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error desconocido al reasignar la orden"
+                )
+            }
+        }
+    }
 
 
 

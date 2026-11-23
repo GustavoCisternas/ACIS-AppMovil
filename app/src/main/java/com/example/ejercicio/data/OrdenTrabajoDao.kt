@@ -44,4 +44,19 @@ interface OrdenTrabajoDao {
 
     @Delete
     suspend fun eliminar(orden: OrdenTrabajo)
+
+
+    // HU-17: cambiar el técnico de una orden
+    // solamente si todavía está asignada
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET tecnico = :tecnicoNuevo
+        WHERE id = :ordenId
+        AND estado = 'Asignada'
+    """)
+    suspend fun reasignarTecnico(
+        ordenId: Long,
+        tecnicoNuevo: String
+    ): Int
+
 }

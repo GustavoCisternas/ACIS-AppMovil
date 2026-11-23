@@ -39,6 +39,8 @@ import com.example.ejercicio.util.RetencionDatos
 import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.screens.AsignarOrdenScreen
 
+import com.example.ejercicio.screens.ReasignarOrdenScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +133,20 @@ class MainActivity : ComponentActivity() {
                             idOrden = idOrden
                         )
                     }
+
+
+                    composable(route = "reasignar/{idOrden}") { backStackEntry ->
+
+                        val idOrden = backStackEntry.arguments
+                            ?.getString("idOrden")
+                            ?.toLongOrNull() ?: 0L
+
+                        ReasignarOrdenScreen(
+                            navController = navController,
+                            idOrden = idOrden
+                        )
+                    }
+
 
 
                     composable(route = "evidencia/{idOrden}") { backStackEntry ->
