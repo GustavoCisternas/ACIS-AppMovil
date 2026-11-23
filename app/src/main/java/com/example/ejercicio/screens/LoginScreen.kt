@@ -16,6 +16,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.example.ejercicio.util.SesionInactividad
+import com.example.ejercicio.util.SesionUsuario
 
 @Composable
 fun LoginScreen(navController: NavHostController) {
@@ -56,6 +58,15 @@ fun LoginScreen(navController: NavHostController) {
             color = azulACIS
         )
 
+        if (SesionInactividad.cerradaPorInactividad) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Tu sesión se cerró por inactividad. Ingresa nuevamente.",
+                fontSize = 14.sp,
+                color = Color(0xFFB00020)
+            )
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         OutlinedTextField(
@@ -83,10 +94,17 @@ fun LoginScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
+
             onClick = {
-                // Navegación de prueba para el mockup
+                // HU-16: registrar quién inició sesión
+                SesionUsuario.iniciarSesion(usuario)
+
+                SesionInactividad.cerradaPorInactividad = false
+                SesionInactividad.registrarActividad()
+
                 navController.navigate("home")
             },
+
             modifier = Modifier.fillMaxWidth(),
             enabled = usuario.isNotBlank() &&
                     contrasena.isNotBlank(),
