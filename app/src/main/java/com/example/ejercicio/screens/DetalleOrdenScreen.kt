@@ -24,6 +24,9 @@ import com.example.ejercicio.viewmodel.OrdenViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ejercicio.viewmodel.GestionViewModel
+import com.example.ejercicio.model.Equipo
+import kotlinx.coroutines.flow.flowOf
 
 private val AzulDetalle = Color(0xFF163C64)
 
@@ -43,6 +46,18 @@ fun DetalleOrdenScreen(
     val actual = orden
     val estado = actual?.estado ?: ""
 
+    val gestion: GestionViewModel = viewModel()
+
+    val flujoEquipos = remember(actual?.localId) {
+        actual?.localId?.let { gestion.equipos(it) }
+            ?: flowOf(emptyList<Equipo>())
+    }
+
+    val equipos by flujoEquipos.collectAsState(initial = emptyList())
+
+    val equipoSeleccionado = equipos.firstOrNull {
+        it.id == actual?.equipoId
+    }
     // El color del estado cambia con una animación suave
     val colorEstado by animateColorAsState(
         targetValue = when (estado) {
@@ -129,6 +144,42 @@ fun DetalleOrdenScreen(
                         Text("Tipo: ${actual.tipo}")
                         Text("Prioridad: ${actual.prioridad}")
                         Text("Técnico: ${actual.tecnico}")
+                        // HU-16: información de la asignación
+                        actual.asignadoPor?.let { usuario ->
+                            Text("Asignado por: $usuario")
+                        }
+
+                        actual.fechaAsignacion?.let { fecha ->
+                            val formatoAsignacion = SimpleDateFormat(
+                                "dd/MM/yyyy HH:mm",
+                                Locale.forLanguageTag("es-CL")
+                            )
+
+                            Text(
+                                "Fecha de asignación: ${
+                                    formatoAsignacion.format(Date(fecha))
+                                }"
+                            )
+                        }
+                        equipoSeleccionado?.let { equipo ->
+                            Text(
+                                "Equipo: ${equipo.tipo} - ${equipo.marca} ${equipo.modelo}"
+                            )
+                        }
+
+                        actual.fechaProgramada?.let { fecha ->
+                            val formatoFecha = SimpleDateFormat(
+                                "dd/MM/yyyy",
+                                Locale.forLanguageTag("es-CL")
+                            ).apply {
+                                timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            }
+
+                            Text(
+                                "Fecha programada: ${formatoFecha.format(Date(fecha))}"
+                            )
+                        }
+
                         Text(
                             "Creada: " + SimpleDateFormat(
                                 "dd/MM/yyyy HH:mm",
@@ -179,7 +230,26 @@ fun DetalleOrdenScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = estado == "Pendiente") {
+                // HU-16: permitir asignar una OT creada
+                AnimatedVisibility(visible = estado == "Creada") {
+                    Button(
+                        onClick = {
+                            navController.navigate("asignar/${actual.id}")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AzulDetalle
+                        )
+                    ) {
+                        Text("Asignar técnico")
+                    }
+                }
+
+
+                // HU-16: permitir iniciar una orden después de asignarla
+                AnimatedVisibility(
+                    visible = estado == "Pendiente" || estado == "Asignada"
+                ) {
                     Button(
                         onClick = {
                             viewModel.cambiarEstado(actual, "En proceso")
