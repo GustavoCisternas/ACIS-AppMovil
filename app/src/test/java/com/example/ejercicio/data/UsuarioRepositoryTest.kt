@@ -109,17 +109,17 @@ class UsuarioRepositoryTest {
     @Test
     fun `registrar un usuario valido lo guarda con la clave en hash`() = runTest {
         val capturado = slot<Usuario>()
-        coEvery { dao.buscarPorNombre("ana") } returns null
-        coEvery { dao.buscarPorCorreo("ana@acis.cl") } returns null
+        coEvery { dao.buscarPorNombre("anita") } returns null
+        coEvery { dao.buscarPorCorreo("anita@acis.cl") } returns null
         coEvery { dao.insertar(capture(capturado)) } returns 7L
 
-        val r = repositorio.registrar(" Ana ", " Ana Pérez ", " ANA@acis.cl ", "Clave123", Rol.TECNICO)
+        val r = repositorio.registrar(" anita ", " anita Pérez ", " anita@acis.cl ", "Clave123", Rol.TECNICO)
 
         val usuario = (r as ResultadoUsuario.Exito).usuario
         assertEquals(7L, usuario.id)
-        assertEquals("ana", usuario.nombreUsuario)
-        assertEquals("ana@acis.cl", usuario.correo)
-        assertEquals("Ana Pérez", usuario.nombreCompleto)
+        assertEquals("anita", usuario.nombreUsuario)
+        assertEquals("anita@acis.cl", usuario.correo)
+        assertEquals("anita Pérez", usuario.nombreCompleto)
         assertNotEquals("Clave123", capturado.captured.claveHash)
         assertTrue(
             Seguridad.coincide("Clave123", capturado.captured.sal, capturado.captured.claveHash)
@@ -128,9 +128,9 @@ class UsuarioRepositoryTest {
 
     @Test
     fun `registrar con un usuario repetido es rechazado`() = runTest {
-        coEvery { dao.buscarPorNombre("ana") } returns usuarioDePrueba(nombreUsuario = "ana")
+        coEvery { dao.buscarPorNombre("anita") } returns usuarioDePrueba(nombreUsuario = "anita")
 
-        val r = repositorio.registrar("ana", "Ana Pérez", "ana@acis.cl", "Clave123", Rol.TECNICO)
+        val r = repositorio.registrar("anita", "anita Pérez", "anita@acis.cl", "Clave123", Rol.TECNICO)
 
         assertEquals("Ese nombre de usuario ya existe", (r as ResultadoUsuario.Error).mensaje)
         coVerify(exactly = 0) { dao.insertar(any()) }
@@ -138,10 +138,10 @@ class UsuarioRepositoryTest {
 
     @Test
     fun `registrar con un correo repetido es rechazado`() = runTest {
-        coEvery { dao.buscarPorNombre("ana") } returns null
-        coEvery { dao.buscarPorCorreo("ana@acis.cl") } returns usuarioDePrueba(correo = "ana@acis.cl")
+        coEvery { dao.buscarPorNombre("anita") } returns null
+        coEvery { dao.buscarPorCorreo("anita@acis.cl") } returns usuarioDePrueba(correo = "anita@acis.cl")
 
-        val r = repositorio.registrar("ana", "Ana Pérez", "ana@acis.cl", "Clave123", Rol.TECNICO)
+        val r = repositorio.registrar("anita", "anita Pérez", "anita@acis.cl", "Clave123", Rol.TECNICO)
 
         assertEquals("Ese correo ya está registrado", (r as ResultadoUsuario.Error).mensaje)
         coVerify(exactly = 0) { dao.insertar(any()) }
@@ -149,7 +149,7 @@ class UsuarioRepositoryTest {
 
     @Test
     fun `registrar con datos invalidos no consulta la base`() = runTest {
-        val r = repositorio.registrar("ana", "Ana Pérez", "ana@acis.cl", "123", Rol.TECNICO)
+        val r = repositorio.registrar("anita", "anita Pérez", "anita@acis.cl", "123", Rol.TECNICO)
 
         assertEquals("Debe tener al menos 8 caracteres", (r as ResultadoUsuario.Error).mensaje)
         coVerify(exactly = 0) { dao.buscarPorNombre(any()) }

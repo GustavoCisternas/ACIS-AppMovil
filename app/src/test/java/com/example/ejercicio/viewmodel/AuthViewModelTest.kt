@@ -186,9 +186,9 @@ class AuthViewModelTest {
 
     @Test
     fun `registro exitoso vuelve al login con un mensaje`() {
-        val creado = usuarioDePrueba(nombreUsuario = "ana")
+        val creado = usuarioDePrueba(nombreUsuario = "anita")
         coEvery {
-            repositorio.registrar("ana", "Ana Pérez", "ana@acis.cl", "Clave123", Rol.TECNICO)
+            repositorio.registrar("anita", "anita Pérez", "anita@acis.cl", "Clave123", Rol.TECNICO)
         } returns ResultadoUsuario.Exito(creado)
         var navego = false
 
@@ -196,7 +196,7 @@ class AuthViewModelTest {
         viewModel.registrar { navego = true }
 
         assertTrue(navego)
-        assertEquals("ana", viewModel.login.value.usuario)
+        assertEquals("anita", viewModel.login.value.usuario)
         assertEquals("Cuenta creada. Ahora inicia sesión.", viewModel.login.value.mensaje)
         assertEquals("", viewModel.registro.value.nombreUsuario)
     }
@@ -334,9 +334,9 @@ class AuthViewModelTest {
 
     // ---------- Apoyo ----------
     private fun llenarRegistro() {
-        viewModel.onRegistroNombreUsuarioChange("ana")
-        viewModel.onRegistroNombreCompletoChange("Ana Pérez")
-        viewModel.onRegistroCorreoChange("ana@acis.cl")
+        viewModel.onRegistroNombreUsuarioChange("anita")
+        viewModel.onRegistroNombreCompletoChange("anita Pérez")
+        viewModel.onRegistroCorreoChange("anita@acis.cl")
         viewModel.onRegistroClaveChange("Clave123")
         viewModel.onRegistroConfirmacionChange("Clave123")
     }
