@@ -30,6 +30,9 @@ data class OrdenTrabajo(
     val fechaAsignacion: Long? = null,
 
     // HU-12 y HU-13: cuándo se cerró la orden
-    val fechaCierre: Long? = null
+    val fechaCierre: Long? = null,
 
+    // HU-24 / HU-25: respuesta del técnico
+    val motivoRechazo: String? = null,
+    val fechaRespuesta: Long? = null
 )

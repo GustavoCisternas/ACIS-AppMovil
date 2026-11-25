@@ -57,7 +57,7 @@ interface OrdenTrabajoDao {
             asignadoPor = :asignadoPor,
             fechaAsignacion = :fechaAsignacion
         WHERE id = :ordenId
-          AND estado = 'Creada'
+          AND estado IN ('Creada', 'Rechazada')
     """)
     suspend fun asignarOrden(
         ordenId: Long,
@@ -65,6 +65,22 @@ interface OrdenTrabajoDao {
         asignadoPor: String,
         fechaAsignacion: Long
     ): Int
+
+    // HU-24: el técnico acepta una OT que se le asignó
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET estado = 'Aceptada', fechaRespuesta = :fecha
+        WHERE id = :ordenId AND estado = 'Asignada'
+    """)
+    suspend fun aceptarOrden(ordenId: Long, fecha: Long): Int
+
+    // HU-25: el técnico rechaza una OT con motivo
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET estado = 'Rechazada', motivoRechazo = :motivo, fechaRespuesta = :fecha
+        WHERE id = :ordenId AND estado = 'Asignada'
+    """)
+    suspend fun rechazarOrden(ordenId: Long, motivo: String, fecha: Long): Int
 
 
     @Delete

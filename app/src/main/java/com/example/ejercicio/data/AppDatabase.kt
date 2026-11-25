@@ -37,7 +37,7 @@ import com.example.ejercicio.model.Usuario
 
 
     ],
-    version = 9,
+    version = 11,
     exportSchema = false
 )
 
@@ -272,6 +272,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Versión 10 -> 11: respuesta del técnico a la OT (HU-24/25)
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `ordenes_trabajo` ADD COLUMN `motivoRechazo` TEXT")
+                db.execSQL("ALTER TABLE `ordenes_trabajo` ADD COLUMN `fechaRespuesta` INTEGER")
+            }
+        }
+
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -289,7 +297,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
 

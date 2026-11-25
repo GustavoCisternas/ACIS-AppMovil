@@ -55,6 +55,14 @@ object ValidadorOrden {
         else -> null
     }
 
+    // HU-25: motivo obligatorio al rechazar una OT
+    fun validarMotivoRechazo(valor: String): String? = when {
+        valor.isBlank() -> "El motivo es obligatorio"
+        valor.trim().length < 10 -> "Explica el motivo con al menos 10 caracteres"
+        valor.trim().length > 200 -> "Máximo 200 caracteres"
+        else -> null
+    }
+
 
     // Revisa todos los campos de una vez (al presionar "Guardar")
 

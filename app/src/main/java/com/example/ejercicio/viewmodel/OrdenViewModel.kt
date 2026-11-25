@@ -293,6 +293,38 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // HU-24: aceptar una OT asignada
+    fun aceptarOrden(
+        idOrden: Long,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val filas = dao.aceptarOrden(idOrden, System.currentTimeMillis())
+            if (filas > 0) onExito()
+            else onError("Esta orden ya no está pendiente de respuesta")
+        }
+    }
+
+    // HU-25: rechazar una OT con motivo
+    fun rechazarOrden(
+        idOrden: Long,
+        motivo: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val error = ValidadorOrden.validarMotivoRechazo(motivo)
+        if (error != null) {
+            onError(error)
+            return
+        }
+        viewModelScope.launch {
+            val filas = dao.rechazarOrden(idOrden, motivo.trim(), System.currentTimeMillis())
+            if (filas > 0) onExito()
+            else onError("Esta orden ya no está pendiente de respuesta")
+        }
+    }
+
     // ---------- Diagnóstico para cerrar la OT ----------
     private val _diagnostico = MutableStateFlow("")
     val diagnostico: StateFlow<String> = _diagnostico.asStateFlow()
@@ -408,7 +440,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                if (orden.estado != "Creada") {
+                if (orden.estado != "Creada" && orden.estado != "Rechazada") {
                     onError("Esta orden ya no permite asignación")
                     return@launch
                 }

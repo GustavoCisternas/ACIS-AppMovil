@@ -47,6 +47,9 @@ fun DetalleOrdenScreen(
     val diagnostico by viewModel.diagnostico.collectAsState()
     val errorDiagnostico by viewModel.errorDiagnostico.collectAsState()
     var mensaje by remember { mutableStateOf("") }
+    var mostrarRechazo by remember { mutableStateOf(false) }
+    var motivo by remember { mutableStateOf("") }
+    var errorMotivo by remember { mutableStateOf<String?>(null) }
 
     val actual = orden
     val estado = actual?.estado ?: ""
@@ -79,6 +82,9 @@ fun DetalleOrdenScreen(
         targetValue = when (estado) {
             "Pendiente" -> Color(0xFFB7791F)
             "En proceso" -> Color(0xFF1976D2)
+            "Asignada" -> Color(0xFF6A1B9A)
+            "Aceptada" -> Color(0xFF00838F)
+            "Rechazada" -> Color(0xFFB00020)
             else -> Color(0xFF228B55)
         },
         label = "colorEstado"
@@ -299,15 +305,16 @@ fun DetalleOrdenScreen(
                 }
 
                 // HU-16: permitir asignar una OT creada
-                AnimatedVisibility(visible = SesionUsuario.esJefe && estado == "Creada") {
+                // HU-16: asignar una OT creada (o una que el técnico rechazó)
+                AnimatedVisibility(
+                    visible = SesionUsuario.esJefe && (estado == "Creada" || estado == "Rechazada")
+                ) {
                     Button(
                         onClick = {
                             navController.navigate("asignar/${actual.id}")
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AzulDetalle
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulDetalle)
                     ) {
                         Text("Asignar técnico")
                     }
@@ -335,10 +342,30 @@ fun DetalleOrdenScreen(
 
 
 
-                // HU-16: permitir iniciar una orden después de asignarla
-                AnimatedVisibility(
-                    visible = SesionUsuario.esTecnico && (estado == "Pendiente" || estado == "Asignada")
-                ) {
+                // HU-24 / HU-25: el técnico responde a la asignación
+                AnimatedVisibility(visible = SesionUsuario.esTecnico && estado == "Asignada") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                viewModel.aceptarOrden(
+                                    idOrden = actual.id,
+                                    onExito = { mensaje = "Orden aceptada" },
+                                    onError = { mensaje = it }
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF228B55))
+                        ) { Text("Aceptar orden") }
+
+                        OutlinedButton(
+                            onClick = { mostrarRechazo = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Rechazar orden") }
+                    }
+                }
+
+                // Solo se puede iniciar una orden que el técnico ya aceptó
+                AnimatedVisibility(visible = SesionUsuario.esTecnico && estado == "Aceptada") {
                     Button(
                         onClick = {
                             viewModel.cambiarEstado(actual, "En proceso")
@@ -348,6 +375,24 @@ fun DetalleOrdenScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = AzulDetalle)
                     ) {
                         Text("Iniciar trabajo")
+                    }
+                }
+
+                // Motivo del rechazo, visible para quien revisa la orden
+                if (estado == "Rechazada" && !actual.motivoRechazo.isNullOrBlank()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                "Motivo del rechazo",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB00020),
+                                fontSize = 18.sp
+                            )
+                            Text(actual.motivoRechazo ?: "")
+                        }
                     }
                 }
 
@@ -397,5 +442,44 @@ fun DetalleOrdenScreen(
                 }
             }
         }
+
+    }
+
+    // HU-25: diálogo para rechazar con motivo
+    if (mostrarRechazo && actual != null) {
+        AlertDialog(
+            onDismissRequest = { mostrarRechazo = false },
+            title = { Text("Rechazar orden") },
+            text = {
+                OutlinedTextField(
+                    value = motivo,
+                    onValueChange = { motivo = it; errorMotivo = null },
+                    label = { Text("Motivo del rechazo") },
+                    isError = errorMotivo != null,
+                    supportingText = { errorMotivo?.let { Text(it) } },
+                    minLines = 3
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.rechazarOrden(
+                        idOrden = actual.id,
+                        motivo = motivo,
+                        onExito = {
+                            mostrarRechazo = false
+                            motivo = ""
+                            mensaje = "Orden rechazada"
+                        },
+                        onError = { errorMotivo = it }
+                    )
+                }) { Text("Rechazar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarRechazo = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
+
+
+

@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
                         PerfilScreen(navController, authViewModel)
                     }
 
+                    // HU-4: gestión de usuarios, solo para el Administrador
                     composable(route = "usuarios") {
                         RutaProtegida(navController, listOf(Rol.ADMINISTRADOR)) {
                             GestionUsuariosScreen(navController)
