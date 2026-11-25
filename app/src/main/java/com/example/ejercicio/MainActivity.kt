@@ -45,6 +45,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ejercicio.viewmodel.AuthViewModel
 import com.example.ejercicio.screens.RegistroScreen
 
+import com.example.ejercicio.screens.RecuperarScreen
+import com.example.ejercicio.screens.PerfilScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,6 +208,14 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "registro") {
                         RegistroScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "recuperar") {
+                        RecuperarScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "perfil") {
+                        PerfilScreen(navController, authViewModel)
                     }
 
 

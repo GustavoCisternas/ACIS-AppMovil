@@ -8,6 +8,7 @@ import com.example.ejercicio.data.AppDatabase
 import com.example.ejercicio.data.ResultadoUsuario
 import com.example.ejercicio.data.UsuarioRepository
 import com.example.ejercicio.model.Rol
+import com.example.ejercicio.model.Usuario
 import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.ValidadorUsuario
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,27 @@ data class RegistroUi(
     val cargando: Boolean = false
 )
 
+data class RecuperarUi(
+    val usuario: String = "",
+    val correo: String = "",
+    val clave: String = "",
+    val confirmacion: String = "",
+    val errores: ErroresRegistro = ErroresRegistro(),
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false
+)
+
+data class PerfilUi(
+    val nombreUsuario: String = "",
+    val rol: String = "",
+    val nombreCompleto: String = "",
+    val correo: String = "",
+    val errores: ErroresRegistro = ErroresRegistro(),
+    val errorGeneral: String? = null,
+    val mensaje: String? = null,
+    val cargando: Boolean = false
+)
+
 class AuthViewModel(
     private val repositorio: UsuarioRepository
 ) : ViewModel() {
@@ -57,6 +79,14 @@ class AuthViewModel(
 
     private val _registro = MutableStateFlow(RegistroUi())
     val registro: StateFlow<RegistroUi> = _registro.asStateFlow()
+
+    private val _recuperar = MutableStateFlow(RecuperarUi())
+    val recuperar: StateFlow<RecuperarUi> = _recuperar.asStateFlow()
+
+    private val _perfil = MutableStateFlow(PerfilUi())
+    val perfil: StateFlow<PerfilUi> = _perfil.asStateFlow()
+
+    private var usuarioPerfil: Usuario? = null
 
     // Crea el usuario "admin" la primera vez que se abre la app
     fun asegurarAdministrador() {
@@ -180,6 +210,144 @@ class AuthViewModel(
                 }
                 is ResultadoUsuario.Error -> {
                     _registro.update { it.copy(cargando = false, errorGeneral = r.mensaje) }
+                }
+            }
+        }
+    }
+
+    // ---------- Recuperar contraseña (HU-63) ----------
+    fun onRecuperarUsuarioChange(v: String) = _recuperar.update {
+        it.copy(
+            usuario = v, errorGeneral = null,
+            errores = it.errores.copy(nombreUsuario = ValidadorUsuario.validarNombreUsuario(v))
+        )
+    }
+
+    fun onRecuperarCorreoChange(v: String) = _recuperar.update {
+        it.copy(
+            correo = v, errorGeneral = null,
+            errores = it.errores.copy(correo = ValidadorUsuario.validarCorreo(v))
+        )
+    }
+
+    fun onRecuperarClaveChange(v: String) = _recuperar.update {
+        it.copy(
+            clave = v, errorGeneral = null,
+            errores = it.errores.copy(
+                clave = ValidadorUsuario.validarClave(v),
+                confirmacion = if (it.confirmacion.isNotEmpty())
+                    ValidadorUsuario.validarConfirmacion(v, it.confirmacion)
+                else it.errores.confirmacion
+            )
+        )
+    }
+
+    fun onRecuperarConfirmacionChange(v: String) = _recuperar.update {
+        it.copy(
+            confirmacion = v, errorGeneral = null,
+            errores = it.errores.copy(confirmacion = ValidadorUsuario.validarConfirmacion(it.clave, v))
+        )
+    }
+
+    fun limpiarRecuperar() {
+        _recuperar.value = RecuperarUi()
+    }
+
+    fun recuperarClave(onExito: () -> Unit) {
+        val f = _recuperar.value
+        if (f.cargando) return
+
+        val errores = ErroresRegistro(
+            nombreUsuario = ValidadorUsuario.validarNombreUsuario(f.usuario),
+            correo = ValidadorUsuario.validarCorreo(f.correo),
+            clave = ValidadorUsuario.validarClave(f.clave),
+            confirmacion = ValidadorUsuario.validarConfirmacion(f.clave, f.confirmacion)
+        )
+        if (errores.hayErrores) {
+            _recuperar.update { it.copy(errores = errores) }
+            return
+        }
+
+        _recuperar.update { it.copy(cargando = true, errorGeneral = null) }
+
+        viewModelScope.launch {
+            when (val r = repositorio.recuperarClave(f.usuario, f.correo, f.clave)) {
+                is ResultadoUsuario.Exito -> {
+                    _login.value = LoginUi(
+                        usuario = r.usuario.nombreUsuario,
+                        mensaje = "Contraseña actualizada. Ingresa con la nueva."
+                    )
+                    _recuperar.value = RecuperarUi()
+                    onExito()
+                }
+                is ResultadoUsuario.Error -> {
+                    _recuperar.update { it.copy(cargando = false, errorGeneral = r.mensaje) }
+                }
+            }
+        }
+    }
+
+    // ---------- Perfil (HU-65) ----------
+    fun cargarPerfil() {
+        val id = SesionUsuario.idActual ?: return
+        viewModelScope.launch {
+            val u = repositorio.obtenerPorId(id) ?: return@launch
+            usuarioPerfil = u
+            _perfil.value = PerfilUi(
+                nombreUsuario = u.nombreUsuario,
+                rol = u.rol,
+                nombreCompleto = u.nombreCompleto,
+                correo = u.correo
+            )
+        }
+    }
+
+    fun onPerfilNombreChange(v: String) = _perfil.update {
+        it.copy(
+            nombreCompleto = v, errorGeneral = null, mensaje = null,
+            errores = it.errores.copy(nombreCompleto = ValidadorUsuario.validarNombreCompleto(v))
+        )
+    }
+
+    fun onPerfilCorreoChange(v: String) = _perfil.update {
+        it.copy(
+            correo = v, errorGeneral = null, mensaje = null,
+            errores = it.errores.copy(correo = ValidadorUsuario.validarCorreo(v))
+        )
+    }
+
+    fun guardarPerfil() {
+        val actual = usuarioPerfil ?: return
+        val f = _perfil.value
+        if (f.cargando) return
+
+        val errores = ErroresRegistro(
+            nombreCompleto = ValidadorUsuario.validarNombreCompleto(f.nombreCompleto),
+            correo = ValidadorUsuario.validarCorreo(f.correo)
+        )
+        if (errores.hayErrores) {
+            _perfil.update { it.copy(errores = errores) }
+            return
+        }
+
+        _perfil.update { it.copy(cargando = true, errorGeneral = null, mensaje = null) }
+
+        viewModelScope.launch {
+            when (val r = repositorio.actualizarPerfil(actual, f.nombreCompleto, f.correo)) {
+                is ResultadoUsuario.Exito -> {
+                    usuarioPerfil = r.usuario
+                    SesionUsuario.actualizarDatos(r.usuario)
+                    _perfil.update {
+                        it.copy(
+                            cargando = false,
+                            nombreCompleto = r.usuario.nombreCompleto,
+                            correo = r.usuario.correo,
+                            mensaje = "Perfil actualizado"
+                        )
+                    }
+                }
+                is ResultadoUsuario.Error -> {
+                    _perfil.update { it.copy(cargando = false, errorGeneral = r.mensaje) }
                 }
             }
         }

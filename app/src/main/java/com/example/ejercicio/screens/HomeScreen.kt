@@ -147,7 +147,7 @@ fun HomeScreen(navController: NavHostController) {
             }
 
             OutlinedButton(
-                onClick = { },
+                onClick = { navController.navigate("perfil") },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Mi perfil")

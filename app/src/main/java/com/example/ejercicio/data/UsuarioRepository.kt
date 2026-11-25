@@ -129,4 +129,6 @@ class UsuarioRepository(private val dao: UsuarioDao) {
     suspend fun cambiarEstado(usuario: Usuario, activo: Boolean) {
         dao.actualizar(usuario.copy(activo = activo))
     }
+
+    suspend fun obtenerPorId(id: Long): Usuario? = dao.buscarPorId(id)
 }

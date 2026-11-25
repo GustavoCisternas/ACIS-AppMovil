@@ -37,6 +37,10 @@ object SesionUsuario {
         rolActual = null
     }
 
+    fun actualizarDatos(usuario: Usuario) {
+        nombreCompletoActual = usuario.nombreCompleto
+    }
+
     val esAdministrador get() = rolActual == Rol.ADMINISTRADOR
     val esJefe get() = rolActual == Rol.JEFE
     val esTecnico get() = rolActual == Rol.TECNICO
