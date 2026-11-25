@@ -266,6 +266,26 @@ fun DetalleOrdenScreen(
                 }
 
 
+                // HU-18: priorizar y reprogramar una orden de trabajo
+                AnimatedVisibility(
+                    visible = estado == "Creada" ||
+                            estado == "Asignada"
+                ) {
+                    Button(
+                        onClick = {
+                            navController.navigate(
+                                "reprogramar/${actual.id}"
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AzulDetalle
+                        )
+                    ) {
+                        Text("Priorizar / Reprogramar OT")
+                    }
+                }
+
 
                 // HU-16: permitir iniciar una orden después de asignarla
                 AnimatedVisibility(

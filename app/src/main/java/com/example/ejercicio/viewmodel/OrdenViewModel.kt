@@ -25,6 +25,8 @@ import com.example.ejercicio.model.HistorialReasignacion
 import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.Fechas
 
+import com.example.ejercicio.model.HistorialReprogramacion
+
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -331,12 +333,12 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-        // Obtener todas las evidencias de una orden
-        fun obtenerEvidencias(idOrden: Long): Flow<List<Evidencia>> {
-            return evidenciaDao.obtenerPorOrden(idOrden)
-        }
+    // Obtener todas las evidencias de una orden
+    fun obtenerEvidencias(idOrden: Long): Flow<List<Evidencia>> {
+        return evidenciaDao.obtenerPorOrden(idOrden)
+    }
 
-        // Guardar una nueva evidencia con fotografía y observaciones
+    // Guardar una nueva evidencia con fotografía y observaciones
 
     fun guardarEvidencia(
         idOrden: Long,
@@ -526,7 +528,93 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // HU-18: actualizar prioridad y fecha, guardando historial
+    fun actualizarPlanificacion(
+        idOrden: Long,
+        nuevaPrioridad: String,
+        nuevaFecha: Long?,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                database.withTransaction {
+                    val orden = dao.obtenerPorId(idOrden).first()
+                        ?: error("No se encontró la orden de trabajo")
+
+                    require(nuevaPrioridad in listOf(
+                        "Alta", "Media", "Baja"
+                    )) {
+                        "La prioridad seleccionada no es válida"
+                    }
+
+                    check(
+                        orden.prioridad != nuevaPrioridad ||
+                                orden.fechaProgramada != nuevaFecha
+                    ) {
+                        "No se realizaron cambios en la planificación"
+                    }
+
+                    if (
+                        nuevaFecha != null &&
+                        nuevaFecha != orden.fechaProgramada &&
+                        !orden.tecnico.isNullOrBlank()
+                    ) {
+                        val (inicioDia, finDia) =
+                            Fechas.rangoDiaLocalDesdeUtc(nuevaFecha)
+
+                        val tecnicosDisponibles = tecnicoDao
+                            .obtenerTecnicosDisponibles(
+                                inicioDia = inicioDia,
+                                finDia = finDia
+                            )
+                            .first()
+
+                        check(
+                            tecnicosDisponibles.any {
+                                it.nombre.trim() == orden.tecnico.trim()
+                            }
+                        ) {
+                            "El técnico asignado no está disponible para la nueva fecha"
+                        }
+                    }
 
 
+                    val filasActualizadas =
+                        dao.actualizarPlanificacion(
+                            ordenId = idOrden,
+                            nuevaPrioridad = nuevaPrioridad,
+                            nuevaFecha = nuevaFecha
+                        )
+
+                    check(filasActualizadas == 1) {
+                        "No se pudo actualizar la orden"
+                    }
+
+                    val usuario = SesionUsuario.usuarioActual
+                        ?.takeIf { it.isNotBlank() }
+                        ?: error("Debes iniciar sesión nuevamente")
+
+                    database.historialReprogramacionDao().insertar(
+                        HistorialReprogramacion(
+                            ordenId = idOrden,
+                            prioridadAnterior = orden.prioridad,
+                            prioridadNueva = nuevaPrioridad,
+                            fechaAnterior = orden.fechaProgramada,
+                            fechaNueva = nuevaFecha,
+                            modificadoPor = usuario
+                        )
+                    )
+                }
+
+                onExito()
+
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al actualizar la planificación"
+                )
+            }
+        }
+    }
 
 }

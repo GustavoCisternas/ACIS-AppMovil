@@ -15,6 +15,7 @@ import com.example.ejercicio.model.Local
 
 import com.example.ejercicio.model.Tecnico
 import com.example.ejercicio.model.DisponibilidadTecnico
+import com.example.ejercicio.model.HistorialReprogramacion
 
 
 import com.example.ejercicio.model.HistorialReasignacion
@@ -32,11 +33,10 @@ import com.example.ejercicio.model.HistorialReasignacion
         CatalogoItem::class,
         Tecnico::class,
         DisponibilidadTecnico::class,
-        HistorialReasignacion::class
-
-
+        HistorialReasignacion::class,
+        HistorialReprogramacion::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 
@@ -58,6 +58,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tecnicoDao(): TecnicoDao
 
     abstract fun historialReasignacionDao(): HistorialReasignacionDao
+
+    abstract fun historialReprogramacionDao(): HistorialReprogramacionDao
+
 
 
 
@@ -227,6 +230,39 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS `historial_reprogramaciones` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `ordenId` INTEGER NOT NULL,
+                `prioridadAnterior` TEXT NOT NULL,
+                `prioridadNueva` TEXT NOT NULL,
+                `fechaAnterior` INTEGER,
+                `fechaNueva` INTEGER,
+                `modificadoPor` TEXT NOT NULL,
+                `fechaModificacion` INTEGER NOT NULL,
+                FOREIGN KEY(`ordenId`)
+                    REFERENCES `ordenes_trabajo`(`id`)
+                    ON UPDATE NO ACTION
+                    ON DELETE CASCADE
+            )
+            """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+            CREATE INDEX IF NOT EXISTS
+            `index_historial_reprogramaciones_ordenId`
+            ON `historial_reprogramaciones` (`ordenId`)
+            """.trimIndent()
+                )
+            }
+        }
+
+
+
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -241,7 +277,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
-                        MIGRATION_6_7
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
                     )
                     .build()
 

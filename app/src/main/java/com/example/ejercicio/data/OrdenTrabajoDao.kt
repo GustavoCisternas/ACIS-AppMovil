@@ -59,4 +59,17 @@ interface OrdenTrabajoDao {
         tecnicoNuevo: String
     ): Int
 
+    // HU-18: actualizar prioridad y fecha programada
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET prioridad = :nuevaPrioridad,
+            fechaProgramada = :nuevaFecha
+        WHERE id = :ordenId
+    """)
+    suspend fun actualizarPlanificacion(
+        ordenId: Long,
+        nuevaPrioridad: String,
+        nuevaFecha: Long?
+    ): Int
+
 }
