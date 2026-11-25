@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.example.ejercicio.util.SesionInactividad
 import com.example.ejercicio.viewmodel.AuthViewModel
+import com.example.ejercicio.util.SesionUsuario
 
 @Composable
 fun LoginScreen(
@@ -120,7 +121,11 @@ fun LoginScreen(
                 authViewModel.iniciarSesion {
                     SesionInactividad.cerradaPorInactividad = false
                     SesionInactividad.registrarActividad()
-                    navController.navigate("home") {
+
+                    val destino =
+                        if (SesionUsuario.consentimientoPendiente) "consentimiento" else "home"
+
+                    navController.navigate(destino) {
                         popUpTo("login") { inclusive = true }
                     }
                 }

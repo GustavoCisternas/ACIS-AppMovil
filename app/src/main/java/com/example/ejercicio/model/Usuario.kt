@@ -22,7 +22,8 @@ data class Usuario(
     val sal: String,
     val rol: String,
     val activo: Boolean = true,
-    val fechaCreacion: Long = System.currentTimeMillis()
+    val fechaCreacion: Long = System.currentTimeMillis(),
+    val fechaConsentimiento: Long? = null   // HU-5: cuándo aceptó el tratamiento de datos
 )
 
 object Rol {

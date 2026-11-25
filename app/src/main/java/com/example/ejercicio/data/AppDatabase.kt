@@ -37,7 +37,7 @@ import com.example.ejercicio.model.Usuario
 
 
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 
@@ -254,6 +254,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Versión 8 -> 9: consentimiento de datos personales (HU-5)
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `usuarios` ADD COLUMN `fechaConsentimiento` INTEGER"
+                )
+            }
+        }
+
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -269,7 +278,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9
                     )
                     .build()
 

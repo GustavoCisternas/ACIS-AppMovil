@@ -18,11 +18,16 @@ object SesionUsuario {
     var rolActual: String? = null
         private set
 
+    var consentimientoPendiente: Boolean = false
+        private set
+
     fun iniciarSesion(usuario: Usuario) {
         usuarioActual = usuario.nombreUsuario
         idActual = usuario.id
         nombreCompletoActual = usuario.nombreCompleto
         rolActual = usuario.rol
+        consentimientoPendiente =
+            usuario.rol == Rol.TECNICO && usuario.fechaConsentimiento == null
     }
 
     // Versión antigua: se elimina en el Paso 3
@@ -35,6 +40,10 @@ object SesionUsuario {
         idActual = null
         nombreCompletoActual = null
         rolActual = null
+    }
+
+    fun consentimientoAceptado() {
+        consentimientoPendiente = false
     }
 
     fun actualizarDatos(usuario: Usuario) {

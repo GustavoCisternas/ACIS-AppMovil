@@ -353,6 +353,27 @@ class AuthViewModel(
         }
     }
 
+    // ---------- Consentimiento de datos (HU-5) ----------
+    private val _errorConsentimiento = MutableStateFlow<String?>(null)
+    val errorConsentimiento: StateFlow<String?> = _errorConsentimiento.asStateFlow()
+
+    fun aceptarConsentimiento(onExito: () -> Unit) {
+        val id = SesionUsuario.idActual ?: return
+
+        viewModelScope.launch {
+            when (val r = repositorio.registrarConsentimiento(id)) {
+                is ResultadoUsuario.Exito -> {
+                    SesionUsuario.consentimientoAceptado()
+                    _errorConsentimiento.value = null
+                    onExito()
+                }
+                is ResultadoUsuario.Error -> {
+                    _errorConsentimiento.value = r.mensaje
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(application: Application): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

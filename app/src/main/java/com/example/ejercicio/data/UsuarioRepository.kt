@@ -133,4 +133,14 @@ class UsuarioRepository(private val dao: UsuarioDao) {
 
     suspend fun obtenerPorId(id: Long): Usuario? = dao.buscarPorId(id)
     fun obtenerTodos(): Flow<List<Usuario>> = dao.obtenerTodos()
+
+    // HU-5: deja constancia de que el usuario aceptó el tratamiento de sus datos
+    suspend fun registrarConsentimiento(usuarioId: Long): ResultadoUsuario {
+        val usuario = dao.buscarPorId(usuarioId)
+            ?: return ResultadoUsuario.Error("No se encontró el usuario")
+
+        val actualizado = usuario.copy(fechaConsentimiento = System.currentTimeMillis())
+        dao.actualizar(actualizado)
+        return ResultadoUsuario.Exito(actualizado)
+    }
 }

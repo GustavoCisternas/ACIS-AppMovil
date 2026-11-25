@@ -42,11 +42,14 @@ import com.example.ejercicio.screens.AsignarOrdenScreen
 import com.example.ejercicio.screens.ReasignarOrdenScreen
 
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ejercicio.model.Rol
 import com.example.ejercicio.viewmodel.AuthViewModel
 import com.example.ejercicio.screens.RegistroScreen
 
 import com.example.ejercicio.screens.RecuperarScreen
 import com.example.ejercicio.screens.PerfilScreen
+import com.example.ejercicio.screens.ConsentimientoScreen
+import com.example.ejercicio.screens.RutaProtegida
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -216,6 +219,12 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "perfil") {
                         PerfilScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "consentimiento") {
+                        RutaProtegida(navController, listOf(Rol.TECNICO)) {
+                            ConsentimientoScreen(navController, authViewModel)
+                        }
                     }
 
 
