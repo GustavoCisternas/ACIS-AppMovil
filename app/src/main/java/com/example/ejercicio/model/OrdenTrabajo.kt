@@ -27,7 +27,9 @@ data class OrdenTrabajo(
 
 // HU-16: registro de asignación de la orden
     val asignadoPor: String? = null,
-    val fechaAsignacion: Long? = null
+    val fechaAsignacion: Long? = null,
 
+    // HU-12 y HU-13: cuándo se cerró la orden
+    val fechaCierre: Long? = null
 
 )

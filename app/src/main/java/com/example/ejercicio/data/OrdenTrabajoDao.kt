@@ -30,6 +30,18 @@ interface OrdenTrabajoDao {
     @Query("SELECT * FROM ordenes_trabajo WHERE id = :id")
     fun obtenerPorId(id: Long): Flow<OrdenTrabajo?>
 
+    // HU-12: mantenciones anteriores de un equipo (sin contar la orden que se está viendo)
+    @Query(
+        """
+        SELECT * FROM ordenes_trabajo
+        WHERE equipoId = :equipoId
+          AND id != :excluirOrdenId
+          AND estado IN ('Completada', 'Cerrada', 'Validada')
+        ORDER BY COALESCE(fechaCierre, fechaCreacion) DESC
+        """
+    )
+    fun obtenerHistorialEquipo(equipoId: Long, excluirOrdenId: Long): Flow<List<OrdenTrabajo>>
+
     @Insert
     suspend fun insertar(orden: OrdenTrabajo): Long
 

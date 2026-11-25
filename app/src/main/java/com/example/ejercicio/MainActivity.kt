@@ -51,6 +51,9 @@ import com.example.ejercicio.screens.PerfilScreen
 import com.example.ejercicio.screens.ConsentimientoScreen
 import com.example.ejercicio.screens.RutaProtegida
 
+import com.example.ejercicio.screens.GestionUsuariosScreen
+import com.example.ejercicio.screens.RutaProtegida
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -219,6 +222,12 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "perfil") {
                         PerfilScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "usuarios") {
+                        RutaProtegida(navController, listOf(Rol.ADMINISTRADOR)) {
+                            GestionUsuariosScreen(navController)
+                        }
                     }
 
                     composable(route = "consentimiento") {

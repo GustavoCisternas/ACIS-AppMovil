@@ -52,8 +52,18 @@ interface EquipoDao {
 
     @Insert
     suspend fun insertar(equipo: Equipo): Long
-}
 
+    // HU-13: solo avanza la fecha, nunca la retrocede
+    @Query(
+        """
+        UPDATE equipos
+        SET ultimaMantencion = :fecha
+        WHERE id = :equipoId
+          AND (ultimaMantencion IS NULL OR ultimaMantencion < :fecha)
+        """
+    )
+    suspend fun actualizarUltimaMantencion(equipoId: Long, fecha: Long)
+}
 @Dao
 interface CatalogoDao {
     @Query("SELECT * FROM catalogo_items WHERE categoria = :categoria ORDER BY nombre COLLATE NOCASE")

@@ -25,6 +25,8 @@ import com.example.ejercicio.model.HistorialReasignacion
 import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.Fechas
 
+import com.example.ejercicio.data.MantencionRepository
+
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -40,6 +42,9 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getDatabase(application).ordenTrabajoDao()
     private val evidenciaDao =
         AppDatabase.getDatabase(application).evidenciaDao()
+
+    private val mantencionRepositorio =
+        MantencionRepository(dao, database.equipoDao())
 
     // Lista de órdenes: viene de la base de datos y se actualiza sola
     val ordenes: StateFlow<List<OrdenTrabajo>> = when {
@@ -307,16 +312,28 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         if (error != null) return
 
         viewModelScope.launch {
-            dao.actualizar(
-                orden.copy(
-                    estado = "Completada",
-                    diagnostico = _diagnostico.value.trim()
+            val ahora = System.currentTimeMillis()
+
+            database.withTransaction {
+                dao.actualizar(
+                    orden.copy(
+                        estado = "Completada",
+                        diagnostico = _diagnostico.value.trim(),
+                        fechaCierre = ahora
+                    )
                 )
-            )
+                // HU-13: el equipo queda con la fecha de esta mantención
+                mantencionRepositorio.registrarMantencion(orden.equipoId, ahora)
+            }
+
             _diagnostico.value = ""
             onExito()
         }
     }
+
+    // HU-12: mantenciones anteriores del equipo de esta orden
+    fun historialEquipo(equipoId: Long, excluirOrdenId: Long): Flow<List<OrdenTrabajo>> =
+        mantencionRepositorio.historialDelEquipo(equipoId, excluirOrdenId)
 
     // Guarda la ruta de la fotografía en la orden de trabajo
     fun guardarFotoOrden(

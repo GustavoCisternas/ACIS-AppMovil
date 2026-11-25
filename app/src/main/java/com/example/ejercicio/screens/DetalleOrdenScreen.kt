@@ -28,6 +28,10 @@ import com.example.ejercicio.viewmodel.GestionViewModel
 import com.example.ejercicio.model.Equipo
 import com.example.ejercicio.util.SesionUsuario
 import kotlinx.coroutines.flow.flowOf
+import com.example.ejercicio.data.fechaMantencion
+import com.example.ejercicio.model.OrdenTrabajo
+import com.example.ejercicio.util.Fechas
+
 
 private val AzulDetalle = Color(0xFF163C64)
 
@@ -59,6 +63,17 @@ fun DetalleOrdenScreen(
     val equipoSeleccionado = equipos.firstOrNull {
         it.id == actual?.equipoId
     }
+
+    // HU-12: mantenciones anteriores del mismo equipo
+    val flujoHistorial = remember(actual?.equipoId, actual?.id) {
+        val equipoId = actual?.equipoId
+        if (equipoId != null && actual != null)
+            viewModel.historialEquipo(equipoId, actual.id)
+        else
+            flowOf(emptyList<OrdenTrabajo>())
+    }
+    val historial by flujoHistorial.collectAsState(initial = emptyList())
+
     // El color del estado cambia con una animación suave
     val colorEstado by animateColorAsState(
         targetValue = when (estado) {
@@ -206,6 +221,58 @@ fun DetalleOrdenScreen(
                             fontSize = 18.sp
                         )
                         Text(actual.descripcion)
+                    }
+                }
+
+                // HU-12: historial del equipo (solo jefe y técnico)
+                if ((SesionUsuario.esJefe || SesionUsuario.esTecnico) && actual.equipoId != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Mantenciones anteriores del equipo",
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle,
+                                fontSize = 18.sp
+                            )
+
+                            equipoSeleccionado?.let { equipo ->
+                                Text(
+                                    "Última mantención: " +
+                                            (equipo.ultimaMantencion
+                                                ?.let { Fechas.formatear(it) } ?: "Sin registro")
+                                )
+                            }
+
+                            if (historial.isEmpty()) {
+                                Text(
+                                    "Este equipo no tiene mantenciones anteriores registradas.",
+                                    color = Color.Gray
+                                )
+                            } else {
+                                historial.forEach { anterior ->
+                                    Column {
+                                        Text(
+                                            "${Fechas.formatear(anterior.fechaMantencion())} · ${anterior.tipo}",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            if (anterior.diagnostico.isBlank())
+                                                "Sin diagnóstico registrado"
+                                            else anterior.diagnostico,
+                                            fontSize = 14.sp,
+                                            color = Color.DarkGray
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
