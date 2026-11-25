@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.example.ejercicio.model.Rol
 import com.example.ejercicio.util.SesionUsuario
 
 private val AzulACIS = Color(0xFF163C64)
@@ -24,12 +25,22 @@ private val FondoACIS = Color(0xFFF5F8FC)
 @Composable
 fun HomeScreen(navController: NavHostController) {
 
+    val rol = SesionUsuario.rolActual ?: ""
+    val nombre = SesionUsuario.nombreCompletoActual ?: ""
+
+    val tituloPanel = when (rol) {
+        Rol.ADMINISTRADOR -> "Panel del administrador"
+        Rol.JEFE -> "Panel de jefatura"
+        Rol.CLIENTE -> "Panel del cliente"
+        else -> "Panel del técnico"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "ACIS - Panel del técnico",
+                        text = "ACIS - $tituloPanel",
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -52,44 +63,43 @@ fun HomeScreen(navController: NavHostController) {
         ) {
 
             Text(
-                text = "¡Bienvenido!",
+                text = "¡Bienvenido, $nombre!",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 color = AzulACIS
             )
 
             Text(
-                text = "Técnico de mantenimiento",
+                text = rol,
                 fontSize = 16.sp,
                 color = Color.Gray
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            // Estas tarjetas tienen valores fijos; se conectarán a datos reales en EP-9
+            if (rol != Rol.ADMINISTRADOR) {
+                Text(
+                    text = "Resumen de órdenes de trabajo",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AzulACIS
+                )
 
-            Text(
-                text = "Resumen de órdenes de trabajo",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AzulACIS
-            )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TarjetaResumen("05", "Asignadas", Modifier.weight(1f))
+                    TarjetaResumen("02", "En proceso", Modifier.weight(1f))
+                }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                TarjetaResumen("05", "Asignadas", Modifier.weight(1f))
-                TarjetaResumen("02", "En proceso", Modifier.weight(1f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TarjetaResumen("03", "Completadas", Modifier.weight(1f))
+                    TarjetaResumen("01", "Pendientes", Modifier.weight(1f))
+                }
             }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                TarjetaResumen("03", "Completadas", Modifier.weight(1f))
-                TarjetaResumen("01", "Pendientes", Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Accesos rápidos",
@@ -98,52 +108,64 @@ fun HomeScreen(navController: NavHostController) {
                 color = AzulACIS
             )
 
-            Button(
-                onClick = {
-                    navController.navigate("ordenes")
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AzulACIS
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(
-                    text = "Mis órdenes de trabajo",
-                    modifier = Modifier.padding(8.dp)
-                )
+            if (rol != Rol.ADMINISTRADOR) {
+                Button(
+                    onClick = { navController.navigate("ordenes") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AzulACIS),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = if (rol == Rol.JEFE) "Órdenes de trabajo" else "Mis órdenes de trabajo",
+                        modifier = Modifier.padding(8.dp)
+                    )
+                }
             }
 
-            OutlinedButton(
-                onClick = { navController.navigate("clientes") },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Clientes, locales y equipos")
+            if (rol == Rol.ADMINISTRADOR) {
+                Button(
+                    onClick = { navController.navigate("usuarios") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AzulACIS),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = "Gestión de usuarios",
+                        modifier = Modifier.padding(8.dp)
+                    )
+                }
             }
 
-            OutlinedButton(
-                onClick = { navController.navigate("catalogos") },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Catálogos")
+            if (rol == Rol.JEFE) {
+                OutlinedButton(
+                    onClick = { navController.navigate("clientes") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Clientes, locales y equipos")
+                }
+
+                OutlinedButton(
+                    onClick = { navController.navigate("disponibilidad") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Disponibilidad de técnicos")
+                }
             }
 
+            if (rol == Rol.ADMINISTRADOR || rol == Rol.JEFE) {
+                OutlinedButton(
+                    onClick = { navController.navigate("catalogos") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Catálogos")
+                }
 
-            OutlinedButton(
-                onClick = {
-                    navController.navigate("disponibilidad")
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Disponibilidad de técnicos")
-            }
-
-
-            OutlinedButton(
-                onClick = { navController.navigate("privacidad") },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Privacidad de datos")
+                OutlinedButton(
+                    onClick = { navController.navigate("privacidad") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Privacidad de datos")
+                }
             }
 
             OutlinedButton(

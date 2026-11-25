@@ -42,8 +42,13 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         AppDatabase.getDatabase(application).evidenciaDao()
 
     // Lista de órdenes: viene de la base de datos y se actualiza sola
-    val ordenes: StateFlow<List<OrdenTrabajo>> = dao.obtenerTodas()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val ordenes: StateFlow<List<OrdenTrabajo>> = when {
+        SesionUsuario.esTecnico ->
+            dao.obtenerPorTecnico(SesionUsuario.nombreCompletoActual.orEmpty())
+        SesionUsuario.esCliente ->
+            dao.obtenerPorAdministradorLocal(SesionUsuario.nombreCompletoActual.orEmpty())
+        else -> dao.obtenerTodas()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // ---------- Formulario de nueva OT ----------
     private val _formulario = MutableStateFlow(FormularioOrden())

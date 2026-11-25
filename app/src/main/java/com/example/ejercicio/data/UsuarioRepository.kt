@@ -4,6 +4,7 @@ import com.example.ejercicio.model.Rol
 import com.example.ejercicio.model.Usuario
 import com.example.ejercicio.util.Seguridad
 import com.example.ejercicio.util.ValidadorUsuario
+import kotlinx.coroutines.flow.Flow
 
 sealed class ResultadoUsuario {
     data class Exito(val usuario: Usuario) : ResultadoUsuario()
@@ -131,4 +132,5 @@ class UsuarioRepository(private val dao: UsuarioDao) {
     }
 
     suspend fun obtenerPorId(id: Long): Usuario? = dao.buscarPorId(id)
+    fun obtenerTodos(): Flow<List<Usuario>> = dao.obtenerTodos()
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.ejercicio.model.OrdenTrabajo
+import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.viewmodel.OrdenViewModel
 
 private val AzulOrdenes = Color(0xFF163C64)
@@ -66,7 +67,7 @@ fun OrdenesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mis órdenes de trabajo") },
+                title = { Text(if (SesionUsuario.esJefe) "Órdenes de trabajo" else "Mis órdenes de trabajo") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
@@ -83,12 +84,14 @@ fun OrdenesScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate("agregar") },
-                containerColor = AzulOrdenes,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Nueva orden")
+            if (SesionUsuario.esJefe) {
+                FloatingActionButton(
+                    onClick = { navController.navigate("agregar") },
+                    containerColor = AzulOrdenes,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Nueva orden")
+                }
             }
         }
     ) { paddingValues ->
@@ -119,10 +122,10 @@ fun OrdenesScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (ordenes.isEmpty())
+                        text =if (SesionUsuario.esJefe)
                             "Aún no hay órdenes de trabajo.\nPresiona + para crear la primera."
                         else
-                            "No hay resultados para tu búsqueda.",
+                            "Aún no tienes órdenes de trabajo.",
                         fontSize = 16.sp,
                         color = Color.Gray
                     )
