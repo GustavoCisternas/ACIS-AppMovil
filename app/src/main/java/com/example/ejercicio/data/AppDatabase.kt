@@ -19,7 +19,7 @@ import com.example.ejercicio.model.DisponibilidadTecnico
 
 import com.example.ejercicio.model.HistorialReasignacion
 
-
+import com.example.ejercicio.model.Usuario
 
 
 @Database(
@@ -32,11 +32,12 @@ import com.example.ejercicio.model.HistorialReasignacion
         CatalogoItem::class,
         Tecnico::class,
         DisponibilidadTecnico::class,
-        HistorialReasignacion::class
+        HistorialReasignacion::class,
+        Usuario::class
 
 
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 
@@ -59,7 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun historialReasignacionDao(): HistorialReasignacionDao
 
-
+    abstract fun usuarioDao(): UsuarioDao
 
     companion object {
 
@@ -226,6 +227,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Versión 7 -> 8: usuarios y roles (EP-1)
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `usuarios` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nombreUsuario` TEXT NOT NULL,
+                        `nombreCompleto` TEXT NOT NULL,
+                        `correo` TEXT NOT NULL,
+                        `claveHash` TEXT NOT NULL,
+                        `sal` TEXT NOT NULL,
+                        `rol` TEXT NOT NULL,
+                        `activo` INTEGER NOT NULL,
+                        `fechaCreacion` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_nombreUsuario` ON `usuarios` (`nombreUsuario`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_correo` ON `usuarios` (`correo`)"
+                )
+            }
+        }
 
 
         fun getDatabase(context: Context): AppDatabase {
@@ -241,7 +268,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
-                        MIGRATION_6_7
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
                     )
                     .build()
 
