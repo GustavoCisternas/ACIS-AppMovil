@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.example.ejercicio.util.SesionUsuario
 
 private val AzulACIS = Color(0xFF163C64)
 private val FondoACIS = Color(0xFFF5F8FC)
@@ -156,10 +157,9 @@ fun HomeScreen(navController: NavHostController) {
 
             TextButton(
                 onClick = {
+                    SesionUsuario.cerrarSesion()
                     navController.navigate("login") {
-                        popUpTo("login") {
-                            inclusive = true
-                        }
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 },
                 modifier = Modifier.align(Alignment.CenterHorizontally)

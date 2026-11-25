@@ -41,6 +41,10 @@ import com.example.ejercicio.screens.AsignarOrdenScreen
 
 import com.example.ejercicio.screens.ReasignarOrdenScreen
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ejercicio.viewmodel.AuthViewModel
+import com.example.ejercicio.screens.RegistroScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +55,15 @@ class MainActivity : ComponentActivity() {
             //HomeScreen()
 
             val navController = rememberNavController()
+
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.factory(application)
+            )
+
+            // EP-1: crea el administrador inicial si aún no hay usuarios
+            LaunchedEffect(Unit) {
+                authViewModel.asegurarAdministrador()
+            }
 
             // HU-6: al abrir la app se eliminan los datos que ya superaron el plazo
             LaunchedEffect(Unit) {
@@ -66,7 +79,7 @@ class MainActivity : ComponentActivity() {
                         SesionInactividad.haExpirado()
                     ) {
                         // HU-16: eliminar el usuario al cerrar la sesión
-                        SesionUsuario.cerrarSesion()
+                        authViewModel.cerrarSesion()
 
                         SesionInactividad.cerradaPorInactividad = true
 
@@ -95,9 +108,6 @@ class MainActivity : ComponentActivity() {
                     navController = navController,
                     startDestination = "login"
                 ) {
-                    composable(route = "login") {
-                        LoginScreen(navController)
-                    }
 
                     composable(route = "home") {
                         HomeScreen(navController)
@@ -187,6 +197,14 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "disponibilidad") {
                         DisponibilidadScreen(navController)
+                    }
+
+                    composable(route = "login") {
+                        LoginScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "registro") {
+                        RegistroScreen(navController, authViewModel)
                     }
 
 
