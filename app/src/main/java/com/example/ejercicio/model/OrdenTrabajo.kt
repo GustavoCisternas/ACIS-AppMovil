@@ -34,5 +34,13 @@ data class OrdenTrabajo(
 
     // HU-24 / HU-25: respuesta del técnico
     val motivoRechazo: String? = null,
-    val fechaRespuesta: Long? = null
+    val fechaRespuesta: Long? = null,
+
+    // HU-26 / HU-28: check-in y check-out con ubicación
+    val checkInFecha: Long? = null,
+    val checkInLatitud: Double? = null,
+    val checkInLongitud: Double? = null,
+    val checkOutFecha: Long? = null,
+    val checkOutLatitud: Double? = null,
+    val checkOutLongitud: Double? = null
 )

@@ -82,6 +82,21 @@ interface OrdenTrabajoDao {
     """)
     suspend fun rechazarOrden(ordenId: Long, motivo: String, fecha: Long): Int
 
+    // HU-26: check-in. Solo desde "Aceptada", y pasa la orden a "En proceso"
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET estado = 'En proceso',
+            checkInFecha = :fecha,
+            checkInLatitud = :latitud,
+            checkInLongitud = :longitud
+        WHERE id = :ordenId AND estado = 'Aceptada'
+    """)
+    suspend fun registrarCheckIn(
+        ordenId: Long,
+        fecha: Long,
+        latitud: Double,
+        longitud: Double
+    ): Int
 
     @Delete
     suspend fun eliminar(orden: OrdenTrabajo)

@@ -26,6 +26,7 @@ import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.Fechas
 
 import com.example.ejercicio.data.MantencionRepository
+import com.example.ejercicio.util.ValidadorUbicacion
 
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
@@ -322,6 +323,27 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             val filas = dao.rechazarOrden(idOrden, motivo.trim(), System.currentTimeMillis())
             if (filas > 0) onExito()
             else onError("Esta orden ya no está pendiente de respuesta")
+        }
+    }
+
+    // HU-26: check-in con ubicación
+    fun registrarCheckIn(
+        idOrden: Long,
+        latitud: Double,
+        longitud: Double,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!ValidadorUbicacion.coordenadasValidas(latitud, longitud)) {
+            onError("No se pudo obtener una ubicación válida")
+            return
+        }
+        viewModelScope.launch {
+            val filas = dao.registrarCheckIn(
+                idOrden, System.currentTimeMillis(), latitud, longitud
+            )
+            if (filas > 0) onExito()
+            else onError("Solo se puede hacer check-in en una orden aceptada")
         }
     }
 

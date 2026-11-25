@@ -31,6 +31,10 @@ import kotlinx.coroutines.flow.flowOf
 import com.example.ejercicio.data.fechaMantencion
 import com.example.ejercicio.model.OrdenTrabajo
 import com.example.ejercicio.util.Fechas
+import androidx.compose.ui.platform.LocalContext
+import com.example.ejercicio.util.UbicacionUtils
+import com.example.ejercicio.util.rememberPermisoUbicacion
+import kotlinx.coroutines.launch
 
 
 private val AzulDetalle = Color(0xFF163C64)
@@ -50,6 +54,10 @@ fun DetalleOrdenScreen(
     var mostrarRechazo by remember { mutableStateOf(false) }
     var motivo by remember { mutableStateOf("") }
     var errorMotivo by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pedirUbicacion = rememberPermisoUbicacion()
+    var obteniendoUbicacion by remember { mutableStateOf(false) }
 
     val actual = orden
     val estado = actual?.estado ?: ""
@@ -166,6 +174,16 @@ fun DetalleOrdenScreen(
                         Text("Tipo: ${actual.tipo}")
                         Text("Prioridad: ${actual.prioridad}")
                         Text("Técnico: ${actual.tecnico}")
+
+                        actual.checkInFecha?.let { fecha ->
+                            Text(
+                                "Check-in: ${Fechas.formatear(fecha)} · " +
+                                        "%.5f, %.5f".format(
+                                            actual.checkInLatitud ?: 0.0,
+                                            actual.checkInLongitud ?: 0.0
+                                        )
+                            )
+                        }
                         // HU-16: información de la asignación
                         actual.asignadoPor?.let { usuario ->
                             Text("Asignado por: $usuario")
@@ -364,17 +382,34 @@ fun DetalleOrdenScreen(
                     }
                 }
 
-                // Solo se puede iniciar una orden que el técnico ya aceptó
+                // HU-26: check-in con ubicación. Solo en una orden aceptada
                 AnimatedVisibility(visible = SesionUsuario.esTecnico && estado == "Aceptada") {
                     Button(
                         onClick = {
-                            viewModel.cambiarEstado(actual, "En proceso")
-                            mensaje = "Trabajo iniciado correctamente"
+                            pedirUbicacion {
+                                scope.launch {
+                                    obteniendoUbicacion = true
+                                    val ubicacion = UbicacionUtils.obtener(context)
+                                    obteniendoUbicacion = false
+                                    if (ubicacion == null) {
+                                        mensaje = "No se pudo obtener la ubicación. Activa el GPS e inténtalo de nuevo."
+                                    } else {
+                                        viewModel.registrarCheckIn(
+                                            idOrden = actual.id,
+                                            latitud = ubicacion.first,
+                                            longitud = ubicacion.second,
+                                            onExito = { mensaje = "Check-in registrado" },
+                                            onError = { mensaje = it }
+                                        )
+                                    }
+                                }
+                            }
                         },
+                        enabled = !obteniendoUbicacion,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AzulDetalle)
                     ) {
-                        Text("Iniciar trabajo")
+                        Text(if (obteniendoUbicacion) "Obteniendo ubicación..." else "Registrar check-in")
                     }
                 }
 
