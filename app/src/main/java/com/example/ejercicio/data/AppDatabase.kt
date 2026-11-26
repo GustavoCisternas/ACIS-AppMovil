@@ -20,7 +20,7 @@ import com.example.ejercicio.model.HistorialReprogramacion
 
 import com.example.ejercicio.model.HistorialReasignacion
 
-
+import com.example.ejercicio.model.Usuario
 
 
 @Database(
@@ -34,9 +34,12 @@ import com.example.ejercicio.model.HistorialReasignacion
         Tecnico::class,
         DisponibilidadTecnico::class,
         HistorialReasignacion::class,
-        HistorialReprogramacion::class
-    ],
-    version = 8,
+
+    HistorialReprogramacion::class,
+    Usuario::class
+],
+version = 10,
+
     exportSchema = false
 )
 
@@ -59,10 +62,10 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun historialReasignacionDao(): HistorialReasignacionDao
 
+
     abstract fun historialReprogramacionDao(): HistorialReprogramacionDao
 
-
-
+    abstract fun usuarioDao(): UsuarioDao
 
     companion object {
 
@@ -229,8 +232,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-
+        // Versión 7 -> 8: usuarios y roles (EP-1)
         private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `usuarios` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nombreUsuario` TEXT NOT NULL,
+                        `nombreCompleto` TEXT NOT NULL,
+                        `correo` TEXT NOT NULL,
+                        `claveHash` TEXT NOT NULL,
+                        `sal` TEXT NOT NULL,
+                        `rol` TEXT NOT NULL,
+                        `activo` INTEGER NOT NULL,
+                        `fechaCreacion` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_nombreUsuario` ON `usuarios` (`nombreUsuario`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_correo` ON `usuarios` (`correo`)"
+                )
+            }
+        }
+
+        // Versión 8 -> 9: consentimiento de datos personales (HU-5)
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `usuarios` ADD COLUMN `fechaConsentimiento` INTEGER"
+                )
+            }
+        }
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -278,7 +316,9 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+			MIGRATION_9_10
                     )
                     .build()
 

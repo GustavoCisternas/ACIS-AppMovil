@@ -14,6 +14,19 @@ interface OrdenTrabajoDao {
     @Query("SELECT * FROM ordenes_trabajo ORDER BY fechaCreacion DESC")
     fun obtenerTodas(): Flow<List<OrdenTrabajo>>
 
+    @Query("SELECT * FROM ordenes_trabajo WHERE LOWER(tecnico) = LOWER(:nombre) ORDER BY fechaCreacion DESC")
+    fun obtenerPorTecnico(nombre: String): Flow<List<OrdenTrabajo>>
+
+    @Query(
+        """
+        SELECT o.* FROM ordenes_trabajo o
+        INNER JOIN locales l ON o.localId = l.id
+        WHERE LOWER(l.administrador) = LOWER(:nombre)
+        ORDER BY o.fechaCreacion DESC
+        """
+    )
+    fun obtenerPorAdministradorLocal(nombre: String): Flow<List<OrdenTrabajo>>
+
     @Query("SELECT * FROM ordenes_trabajo WHERE id = :id")
     fun obtenerPorId(id: Long): Flow<OrdenTrabajo?>
 

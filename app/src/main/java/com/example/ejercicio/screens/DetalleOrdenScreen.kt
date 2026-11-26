@@ -26,6 +26,7 @@ import java.util.Date
 import java.util.Locale
 import com.example.ejercicio.viewmodel.GestionViewModel
 import com.example.ejercicio.model.Equipo
+import com.example.ejercicio.util.SesionUsuario
 import kotlinx.coroutines.flow.flowOf
 
 private val AzulDetalle = Color(0xFF163C64)
@@ -231,7 +232,7 @@ fun DetalleOrdenScreen(
                 }
 
                 // HU-16: permitir asignar una OT creada
-                AnimatedVisibility(visible = estado == "Creada") {
+                AnimatedVisibility(visible = SesionUsuario.esJefe && estado == "Creada") {
                     Button(
                         onClick = {
                             navController.navigate("asignar/${actual.id}")
@@ -248,7 +249,7 @@ fun DetalleOrdenScreen(
 
                 // HU-17: reasignar una orden no ejecutada
                 AnimatedVisibility(
-                    visible = estado == "Asignada"
+                    visible = SesionUsuario.esJefe && estado == "Asignada"
                 ) {
                     Button(
                         onClick = {
@@ -289,7 +290,7 @@ fun DetalleOrdenScreen(
 
                 // HU-16: permitir iniciar una orden después de asignarla
                 AnimatedVisibility(
-                    visible = estado == "Pendiente" || estado == "Asignada"
+                    visible = SesionUsuario.esTecnico && (estado == "Pendiente" || estado == "Asignada")
                 ) {
                     Button(
                         onClick = {
@@ -304,7 +305,7 @@ fun DetalleOrdenScreen(
                 }
 
                 // Para finalizar hay que escribir un diagnóstico válido
-                AnimatedVisibility(visible = estado == "En proceso") {
+                AnimatedVisibility(visible = SesionUsuario.esTecnico && estado == "En proceso") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         CampoFormulario(
                             valor = diagnostico,
@@ -331,19 +332,21 @@ fun DetalleOrdenScreen(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = { navController.navigate("evidencia/$idOrden") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Registrar evidencia")
-                }
+                if (SesionUsuario.esTecnico) {
+                    OutlinedButton(
+                        onClick = { navController.navigate("evidencia/$idOrden") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Registrar evidencia")
+                    }
 
-                AnimatedVisibility(visible = mensaje.isNotEmpty()) {
-                    Text(
-                        text = mensaje,
-                        color = AzulDetalle,
-                        fontSize = 14.sp
-                    )
+                    AnimatedVisibility(visible = mensaje.isNotEmpty()) {
+                        Text(
+                            text = mensaje,
+                            color = AzulDetalle,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }

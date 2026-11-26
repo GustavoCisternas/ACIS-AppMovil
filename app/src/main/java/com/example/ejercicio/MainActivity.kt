@@ -1,4 +1,4 @@
-package com.example.ejercicio
+﻿package com.example.ejercicio
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -41,9 +41,19 @@ import com.example.ejercicio.screens.AsignarOrdenScreen
 
 import com.example.ejercicio.screens.ReasignarOrdenScreen
 
+
 import com.example.ejercicio.screens.ReprogramarOrdenScreen
 
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ejercicio.model.Rol
+import com.example.ejercicio.viewmodel.AuthViewModel
+import com.example.ejercicio.screens.RegistroScreen
+
+import com.example.ejercicio.screens.RecuperarScreen
+import com.example.ejercicio.screens.PerfilScreen
+import com.example.ejercicio.screens.ConsentimientoScreen
+import com.example.ejercicio.screens.RutaProtegida
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +65,15 @@ class MainActivity : ComponentActivity() {
             //HomeScreen()
 
             val navController = rememberNavController()
+
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.factory(application)
+            )
+
+            // EP-1: crea el administrador inicial si aÃºn no hay usuarios
+            LaunchedEffect(Unit) {
+                authViewModel.asegurarAdministrador()
+            }
 
             // HU-6: al abrir la app se eliminan los datos que ya superaron el plazo
             LaunchedEffect(Unit) {
@@ -69,8 +88,8 @@ class MainActivity : ComponentActivity() {
                     if (rutaActual != null && rutaActual != "login" &&
                         SesionInactividad.haExpirado()
                     ) {
-                        // HU-16: eliminar el usuario al cerrar la sesión
-                        SesionUsuario.cerrarSesion()
+                        // HU-16: eliminar el usuario al cerrar la sesiÃ³n
+                        authViewModel.cerrarSesion()
 
                         SesionInactividad.cerradaPorInactividad = true
 
@@ -99,9 +118,6 @@ class MainActivity : ComponentActivity() {
                     navController = navController,
                     startDestination = "login"
                 ) {
-                    composable(route = "login") {
-                        LoginScreen(navController)
-                    }
 
                     composable(route = "home") {
                         HomeScreen(navController)
@@ -203,6 +219,28 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "disponibilidad") {
                         DisponibilidadScreen(navController)
+                    }
+
+                    composable(route = "login") {
+                        LoginScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "registro") {
+                        RegistroScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "recuperar") {
+                        RecuperarScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "perfil") {
+                        PerfilScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "consentimiento") {
+                        RutaProtegida(navController, listOf(Rol.TECNICO)) {
+                            ConsentimientoScreen(navController, authViewModel)
+                        }
                     }
 
 
