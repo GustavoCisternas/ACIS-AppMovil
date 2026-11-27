@@ -49,7 +49,13 @@ import com.example.ejercicio.screens.GestionUsuariosScreen
 import com.example.ejercicio.screens.RutaProtegida
 import com.example.ejercicio.model.Rol
 
-
+import com.example.ejercicio.screens.RegistroScreen
+import com.example.ejercicio.screens.RecuperarScreen
+import com.example.ejercicio.screens.PerfilScreen
+import com.example.ejercicio.screens.ConsentimientoScreen
+import com.example.ejercicio.viewmodel.AuthViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +67,11 @@ class MainActivity : ComponentActivity() {
             //HomeScreen()
 
             val navController = rememberNavController()
+            val context = LocalContext.current
+
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.factory(context.applicationContext as android.app.Application)
+            )
 
             // HU-6: al abrir la app se eliminan los datos que ya superaron el plazo
             // LaunchedEffect(Unit) {
@@ -105,6 +116,22 @@ class MainActivity : ComponentActivity() {
                     navController = navController,
                     startDestination = "login"
                 ) {
+
+                    composable(route = "registro") {
+                        RegistroScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "recuperar") {
+                        RecuperarScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "perfil") {
+                        PerfilScreen(navController, authViewModel)
+                    }
+
+                    composable(route = "consentimiento") {
+                        ConsentimientoScreen(navController, authViewModel)
+                    }
                     composable(route = "login") {
                         LoginScreen(navController)
                     }

@@ -153,6 +153,22 @@ fun LoginScreen(navController: NavHostController) {
         }
 
 
+        TextButton(
+            onClick = {
+                navController.navigate("registro")
+            }
+        ) {
+            Text("¿No tienes cuenta? Regístrate")
+        }
+
+        TextButton(
+            onClick = {
+                navController.navigate("recuperar")
+            }
+        ) {
+            Text("¿Olvidaste tu contraseña?")
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
