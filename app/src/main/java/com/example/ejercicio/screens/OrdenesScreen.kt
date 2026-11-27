@@ -45,6 +45,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.ejercicio.model.OrdenTrabajo
 import com.example.ejercicio.viewmodel.OrdenViewModel
+import com.example.ejercicio.util.SesionUsuario
+import com.example.ejercicio.model.Rol
+import com.example.ejercicio.data.AppDatabase
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val AzulOrdenes = Color(0xFF163C64)
 
@@ -54,14 +60,60 @@ fun OrdenesScreen(
     navController: NavHostController,
     viewModel: OrdenViewModel = viewModel()
 ) {
+
     val ordenes by viewModel.ordenes.collectAsState()
     var busqueda by remember { mutableStateOf("") }
 
-    val filtradas = ordenes.filter {
+// HU-20: identificar al usuario conectado
+    val rolActual = SesionUsuario.rolActual
+    val usuarioId = SesionUsuario.idActual
+
+// Buscar el técnico vinculado a la cuenta
+    val tecnicoActual by produceState<String?>(
+        initialValue = null,
+        key1 = usuarioId,
+        key2 = rolActual
+    ) {
+        value = null
+
+        if (rolActual == Rol.TECNICO && usuarioId != null) {
+            value = withContext(Dispatchers.IO) {
+                AppDatabase.getDatabase(
+                    navController.context.applicationContext
+                ).tecnicoDao()
+                    .obtenerPorUsuarioId(usuarioId)
+                    ?.nombre
+            }
+        }
+    }
+
+// Primero restringir las órdenes según el rol
+    val ordenesPermitidas = when (rolActual) {
+        Rol.ADMINISTRADOR, Rol.JEFE -> ordenes
+
+        Rol.TECNICO -> {
+            if (tecnicoActual == null) {
+                emptyList()
+            } else {
+                ordenes.filter {
+                    it.tecnico.equals(
+                        tecnicoActual,
+                        ignoreCase = true
+                    )
+                }
+            }
+        }
+
+        else -> emptyList()
+    }
+
+// Después aplicar la búsqueda
+    val filtradas = ordenesPermitidas.filter {
         codigoOrden(it).contains(busqueda, ignoreCase = true) ||
                 it.cliente.contains(busqueda, ignoreCase = true) ||
                 it.tecnico.contains(busqueda, ignoreCase = true)
     }
+
 
     Scaffold(
         topBar = {
@@ -82,15 +134,24 @@ fun OrdenesScreen(
                 )
             )
         },
+
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate("agregar") },
-                containerColor = AzulOrdenes,
-                contentColor = Color.White
+            if (rolActual == Rol.JEFE ||
+                rolActual == Rol.ADMINISTRADOR
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Nueva orden")
+                FloatingActionButton(
+                    onClick = { navController.navigate("agregar") },
+                    containerColor = AzulOrdenes,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = "Nueva orden"
+                    )
+                }
             }
         }
+
     ) { paddingValues ->
 
         Column(

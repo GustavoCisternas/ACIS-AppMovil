@@ -54,5 +54,13 @@ interface TecnicoDao {
         inicioDia: Long,
         finDia: Long
     ): Flow<List<Tecnico>>
-
+    // HU-20: buscar técnico vinculado a una cuenta
+    @Query("""
+    SELECT * FROM tecnicos
+    WHERE usuarioId = :usuarioId
+    LIMIT 1
+""")
+    suspend fun obtenerPorUsuarioId(
+        usuarioId: Long
+    ): Tecnico?
 }

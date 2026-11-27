@@ -382,7 +382,10 @@ class AuthViewModel(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val dao = AppDatabase.getDatabase(application).usuarioDao()
-                    return AuthViewModel(UsuarioRepository(dao)) as T
+                    return AuthViewModel(UsuarioRepository(
+                        dao,
+                        AppDatabase.getDatabase(application).tecnicoDao()
+                    )) as T
                 }
             }
     }

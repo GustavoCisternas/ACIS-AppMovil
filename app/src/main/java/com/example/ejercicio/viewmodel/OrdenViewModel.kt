@@ -27,6 +27,10 @@ import com.example.ejercicio.util.Fechas
 
 import com.example.ejercicio.model.HistorialReprogramacion
 
+import com.example.ejercicio.model.HistorialPostergacionCancelacion
+import com.example.ejercicio.model.Rol
+
+
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -441,8 +445,34 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     fechaAsignacion = System.currentTimeMillis()
                 )
 
+
                 if (filasActualizadas > 0) {
+
+                    // HU-20: notificar al técnico asignado
+                    val usuarioTecnicoId = tecnico.usuarioId
+
+                    if (usuarioTecnicoId != null) {
+                        try {
+                            database.notificacionDao().insertar(
+                                com.example.ejercicio.model.Notificacion(
+                                    usuarioId = usuarioTecnicoId,
+                                    ordenId = idOrden,
+                                    titulo = "Nueva orden asignada",
+                                    mensaje = "Se te ha asignado la orden OT-%03d."
+                                        .format(idOrden)
+                                )
+                            )
+                        } catch (e: Exception) {
+                            android.util.Log.e(
+                                "HU20",
+                                "No se pudo guardar la notificación",
+                                e
+                            )
+                        }
+                    }
+
                     onExito()
+
                 } else {
                     onError("No se pudo asignar la orden")
                 }
@@ -616,5 +646,90 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+
+    // HU-19: postergar o cancelar una orden con motivo
+    fun postergarOCancelarOrden(
+        idOrden: Long,
+        accion: String,
+        motivo: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                database.withTransaction {
+
+                    check(SesionUsuario.rolActual == Rol.JEFE) {
+                        "Solo jefatura puede realizar esta acción"
+                    }
+
+                    val motivoLimpio = motivo.trim()
+
+                    require(motivoLimpio.isNotBlank()) {
+                        "Debes indicar el motivo"
+                    }
+
+                    require(accion in listOf("Postergada", "Cancelada")) {
+                        "La acción seleccionada no es válida"
+                    }
+
+                    val orden = dao.obtenerPorId(idOrden).first()
+                        ?: error("No se encontró la orden de trabajo")
+
+                    check(
+                        orden.estado in listOf(
+                            "Creada", "Pendiente", "Asignada"
+                        )
+                    ) {
+                        "Esta orden ya no permite postergación o cancelación"
+                    }
+
+                    val usuario = SesionUsuario.usuarioActual
+                        ?.takeIf { it.isNotBlank() }
+                        ?: error("Debes iniciar sesión nuevamente")
+
+                    val filasActualizadas =
+                        dao.cambiarEstadoPlanificacion(
+                            ordenId = idOrden,
+                            nuevoEstado = accion
+                        )
+
+                    check(filasActualizadas == 1) {
+                        "No se pudo actualizar la orden"
+                    }
+
+                    database.historialPostergacionCancelacionDao()
+                        .insertar(
+                            HistorialPostergacionCancelacion(
+                                ordenId = idOrden,
+                                accion = accion,
+                                estadoAnterior = orden.estado,
+                                estadoNuevo = accion,
+                                motivo = motivoLimpio,
+                                realizadoPor = usuario
+                            )
+                        )
+                }
+
+                onExito()
+
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al actualizar la orden"
+                )
+            }
+        }
+    }
+
+    // HU-19: consultar historial de postergaciones y cancelaciones
+    fun obtenerHistorialPlanificacion(
+        idOrden: Long
+    ): Flow<List<HistorialPostergacionCancelacion>> {
+        return database.historialPostergacionCancelacionDao()
+            .obtenerPorOrden(idOrden)
+    }
+
+
 
 }

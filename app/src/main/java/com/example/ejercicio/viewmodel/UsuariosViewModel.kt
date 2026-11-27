@@ -136,7 +136,10 @@ class UsuariosViewModel(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val dao = AppDatabase.getDatabase(application).usuarioDao()
-                    return UsuariosViewModel(UsuarioRepository(dao)) as T
+                    return UsuariosViewModel(UsuarioRepository(
+                        dao,
+                        AppDatabase.getDatabase(application).tecnicoDao()
+                    )) as T
                 }
             }
     }

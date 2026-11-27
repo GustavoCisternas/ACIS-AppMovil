@@ -57,6 +57,8 @@ import com.example.ejercicio.viewmodel.AuthViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 
+import com.example.ejercicio.screens.NotificacionesScreen
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -146,6 +148,20 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "ordenes") {
                         OrdenesScreen(navController)
+                    }
+
+                    // HU-20: pantalla de notificaciones
+                    composable(route = "notificaciones") {
+                        RutaProtegida(
+                            navController,
+                            listOf(
+                                Rol.TECNICO,
+                                Rol.JEFE,
+                                Rol.ADMINISTRADOR
+                            )
+                        ) {
+                            NotificacionesScreen(navController)
+                        }
                     }
 
                     composable(route = "detalle/{idOrden}") { backStackEntry ->

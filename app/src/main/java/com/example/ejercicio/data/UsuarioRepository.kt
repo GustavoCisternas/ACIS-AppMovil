@@ -5,13 +5,17 @@ import com.example.ejercicio.model.Usuario
 import com.example.ejercicio.util.Seguridad
 import com.example.ejercicio.util.ValidadorUsuario
 import kotlinx.coroutines.flow.Flow
+import com.example.ejercicio.model.Tecnico
 
 sealed class ResultadoUsuario {
     data class Exito(val usuario: Usuario) : ResultadoUsuario()
     data class Error(val mensaje: String) : ResultadoUsuario()
 }
 
-class UsuarioRepository(private val dao: UsuarioDao) {
+class UsuarioRepository(
+    private val dao: UsuarioDao,
+    private val tecnicoDao: TecnicoDao
+) {
 
     // Si la tabla está vacía, crea el administrador inicial
     suspend fun crearAdministradorInicial() {
@@ -73,6 +77,20 @@ class UsuarioRepository(private val dao: UsuarioDao) {
             rol = rol
         )
         val id = dao.insertar(nuevo)
+
+        if (rol == Rol.TECNICO) {
+            val tecnicoExistente = tecnicoDao.obtenerPorUsuarioId(id)
+
+            if (tecnicoExistente == null) {
+                tecnicoDao.insertarTecnico(
+                    Tecnico(
+                        nombre = nuevo.nombreCompleto,
+                        usuarioId = id
+                    )
+                )
+            }
+        }
+
         return ResultadoUsuario.Exito(nuevo.copy(id = id))
     }
 

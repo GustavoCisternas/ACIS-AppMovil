@@ -37,7 +37,24 @@ class DisponibilidadViewModel(
             )
         }
     }
+    // HU-20: registrar un técnico vinculado a una cuenta de usuario
+    fun agregarTecnicoVinculado(
+        nombre: String,
+        usuarioId: Long
+    ) {
+        val nombreLimpio = nombre.trim()
 
+        if (nombreLimpio.isBlank() || usuarioId <= 0) return
+
+        viewModelScope.launch {
+            dao.insertarTecnico(
+                Tecnico(
+                    nombre = nombreLimpio,
+                    usuarioId = usuarioId
+                )
+            )
+        }
+    }
 
     fun registrarDisponibilidad(
         tecnicoId: Long,

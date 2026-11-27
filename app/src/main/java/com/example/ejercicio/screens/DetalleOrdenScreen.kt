@@ -28,6 +28,10 @@ import com.example.ejercicio.viewmodel.GestionViewModel
 import com.example.ejercicio.model.Equipo
 import kotlinx.coroutines.flow.flowOf
 
+import com.example.ejercicio.model.Rol
+import com.example.ejercicio.util.SesionUsuario
+
+
 private val AzulDetalle = Color(0xFF163C64)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +46,18 @@ fun DetalleOrdenScreen(
     val diagnostico by viewModel.diagnostico.collectAsState()
     val errorDiagnostico by viewModel.errorDiagnostico.collectAsState()
     var mensaje by remember { mutableStateOf("") }
+
+    // HU-19: recuperar historial de postergaciones y cancelaciones
+    val historialPlanificacion by remember(id) {
+        viewModel.obtenerHistorialPlanificacion(id)
+    }.collectAsState(initial = emptyList())
+
+
+    var accionPlanificacion by remember { mutableStateOf<String?>(null) }
+    var motivoPlanificacion by remember { mutableStateOf("") }
+    var errorPlanificacion by remember { mutableStateOf<String?>(null) }
+    var procesandoPlanificacion by remember { mutableStateOf(false) }
+
 
     val actual = orden
     val estado = actual?.estado ?: ""
@@ -268,8 +284,8 @@ fun DetalleOrdenScreen(
 
                 // HU-18: priorizar y reprogramar una orden de trabajo
                 AnimatedVisibility(
-                    visible = estado == "Creada" ||
-                            estado == "Asignada"
+                    visible = SesionUsuario.rolActual == Rol.JEFE &&
+                            estado in listOf("Creada", "Asignada")
                 ) {
                     Button(
                         onClick = {
@@ -286,10 +302,185 @@ fun DetalleOrdenScreen(
                     }
                 }
 
+// HU-19: postergar o cancelar una orden con motivo
+                AnimatedVisibility(
+                    visible = SesionUsuario.rolActual == Rol.JEFE &&
+                            estado in listOf("Creada", "Pendiente", "Asignada")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Planificación de la orden",
+                            fontWeight = FontWeight.Bold,
+                            color = AzulDetalle,
+                            fontSize = 18.sp
+                        )
+
+                        Button(
+                            onClick = {
+                                accionPlanificacion = "Postergada"
+                                motivoPlanificacion = ""
+                                errorPlanificacion = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AzulDetalle
+                            )
+                        ) {
+                            Text("Postergar OT")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                accionPlanificacion = "Cancelada"
+                                motivoPlanificacion = ""
+                                errorPlanificacion = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cancelar OT")
+                        }
+                    }
+                }
+
+                if (accionPlanificacion != null) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!procesandoPlanificacion) {
+                                accionPlanificacion = null
+                            }
+                        },
+                        title = {
+                            Text(
+                                if (accionPlanificacion == "Postergada")
+                                    "Postergar orden"
+                                else
+                                    "Cancelar orden"
+                            )
+                        },
+                        text = {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Debes indicar el motivo de esta acción.")
+
+                                OutlinedTextField(
+                                    value = motivoPlanificacion,
+                                    onValueChange = {
+                                        motivoPlanificacion = it
+                                        errorPlanificacion = null
+                                    },
+                                    label = { Text("Motivo obligatorio") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 3,
+                                    maxLines = 5,
+                                    isError = errorPlanificacion != null
+                                )
+
+                                errorPlanificacion?.let {
+                                    Text(
+                                        text = it,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = !procesandoPlanificacion,
+                                onClick = {
+                                    if (motivoPlanificacion.isBlank()) {
+                                        errorPlanificacion = "Debes ingresar un motivo"
+                                    } else {
+                                        procesandoPlanificacion = true
+
+                                        viewModel.postergarOCancelarOrden(
+                                            idOrden = actual.id,
+                                            accion = accionPlanificacion!!,
+                                            motivo = motivoPlanificacion,
+                                            onExito = {
+                                                procesandoPlanificacion = false
+                                                accionPlanificacion = null
+                                                mensaje = "Orden actualizada correctamente"
+                                            },
+                                            onError = { error ->
+                                                procesandoPlanificacion = false
+                                                errorPlanificacion = error
+                                            }
+                                        )
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    if (procesandoPlanificacion)
+                                        "Guardando..."
+                                    else
+                                        "Confirmar"
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                enabled = !procesandoPlanificacion,
+                                onClick = { accionPlanificacion = null }
+                            ) {
+                                Text("Volver")
+                            }
+                        }
+                    )
+                }
+
+                // HU-19: historial de postergaciones y cancelaciones
+                if (historialPlanificacion.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Historial de planificación",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle
+                            )
+
+                            historialPlanificacion.forEach { registro ->
+                                HorizontalDivider()
+
+                                Text(
+                                    text = "${registro.estadoAnterior} → ${registro.estadoNuevo}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AzulDetalle
+                                )
+
+                                Text("Motivo: ${registro.motivo}")
+                                Text("Responsable: ${registro.realizadoPor}")
+
+                                Text(
+                                    text = "Fecha: " + SimpleDateFormat(
+                                        "dd/MM/yyyy HH:mm",
+                                        Locale.forLanguageTag("es-CL")
+                                    ).format(Date(registro.fechaCambio)),
+                                    color = Color.Gray,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
 
                 // HU-16: permitir iniciar una orden después de asignarla
                 AnimatedVisibility(
-                    visible = estado == "Pendiente" || estado == "Asignada"
+                    visible = SesionUsuario.rolActual == Rol.TECNICO &&
+                            estado == "Asignada"
                 ) {
                     Button(
                         onClick = {

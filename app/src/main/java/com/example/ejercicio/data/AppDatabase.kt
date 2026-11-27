@@ -23,6 +23,13 @@ import com.example.ejercicio.model.HistorialReasignacion
 import com.example.ejercicio.model.Usuario
 
 
+import com.example.ejercicio.model.HistorialPostergacionCancelacion
+
+import com.example.ejercicio.model.Notificacion
+
+
+
+
 @Database(
     entities = [
         OrdenTrabajo::class,
@@ -35,9 +42,12 @@ import com.example.ejercicio.model.Usuario
         DisponibilidadTecnico::class,
         HistorialReasignacion::class,
         HistorialReprogramacion::class,
-        Usuario::class
+        Usuario::class,
+        HistorialPostergacionCancelacion::class,
+        Notificacion::class
+
     ],
-    version = 10,
+    version = 13,
     exportSchema = false
 )
 
@@ -61,6 +71,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun historialReasignacionDao(): HistorialReasignacionDao
     abstract fun historialReprogramacionDao(): HistorialReprogramacionDao
     abstract fun usuarioDao(): UsuarioDao
+
+    abstract fun historialPostergacionCancelacionDao(): HistorialPostergacionCancelacionDao
+
+
+    abstract fun notificacionDao(): NotificacionDao
+
+
 
     companion object {
 
@@ -318,6 +335,72 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE tecnicos ADD COLUMN usuarioId INTEGER"
+                )
+            }
+        }
+
+
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS `historial_postergaciones_cancelaciones` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `ordenId` INTEGER NOT NULL,
+                `accion` TEXT NOT NULL,
+                `estadoAnterior` TEXT NOT NULL,
+                `estadoNuevo` TEXT NOT NULL,
+                `motivo` TEXT NOT NULL,
+                `realizadoPor` TEXT NOT NULL,
+                `fechaCambio` INTEGER NOT NULL,
+                FOREIGN KEY(`ordenId`)
+                    REFERENCES `ordenes_trabajo`(`id`)
+                    ON UPDATE NO ACTION
+                    ON DELETE CASCADE
+            )
+            """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+            CREATE INDEX IF NOT EXISTS
+            `index_historial_postergaciones_cancelaciones_ordenId`
+            ON `historial_postergaciones_cancelaciones` (`ordenId`)
+            """.trimIndent()
+                )
+            }
+        }
+
+
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+            CREATE TABLE IF NOT EXISTS `notificaciones` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `usuarioId` INTEGER NOT NULL,
+                `ordenId` INTEGER NOT NULL,
+                `titulo` TEXT NOT NULL,
+                `mensaje` TEXT NOT NULL,
+                `leida` INTEGER NOT NULL,
+                `fechaCreacion` INTEGER NOT NULL
+            )
+        """.trimIndent())
+
+                db.execSQL("""
+            CREATE INDEX IF NOT EXISTS
+            `index_notificaciones_usuarioId`
+            ON `notificaciones` (`usuarioId`)
+        """.trimIndent())
+            }
+        }
+
+
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -334,7 +417,10 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11,
+                        MIGRATION_11_12,
+                        MIGRATION_12_13
                     )
                     .build()
 

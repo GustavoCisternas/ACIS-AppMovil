@@ -72,4 +72,18 @@ interface OrdenTrabajoDao {
         nuevaFecha: Long?
     ): Int
 
+
+    // HU-19: postergar o cancelar una orden de trabajo
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET estado = :nuevoEstado
+        WHERE id = :ordenId
+          AND estado IN ('Creada', 'Pendiente', 'Asignada')
+    """)
+    suspend fun cambiarEstadoPlanificacion(
+        ordenId: Long,
+        nuevoEstado: String
+    ): Int
+
+
 }

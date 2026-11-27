@@ -14,3 +14,11 @@
 .cxx
 local.properties
 .kotlin/
+
+/.idea/
+*.jks
+*.keystore
+*.apk
+*.aab
+*.env
+.env

@@ -17,6 +17,20 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.example.ejercicio.model.Rol
 import com.example.ejercicio.util.SesionUsuario
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.example.ejercicio.data.AppDatabase
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+
+
 
 private val AzulACIS = Color(0xFF163C64)
 private val FondoACIS = Color(0xFFF5F8FC)
@@ -28,6 +42,27 @@ fun HomeScreen(navController: NavHostController) {
     val rol = SesionUsuario.rolActual ?: ""
     val nombre = SesionUsuario.nombreCompletoActual ?: ""
 
+    // HU-20: contador de notificaciones del usuario conectado
+    val usuarioId = SesionUsuario.idActual
+
+    val noLeidas by produceState(
+        initialValue = 0,
+        key1 = usuarioId
+    ) {
+        if (usuarioId == null) {
+            value = 0
+        } else {
+            AppDatabase.getDatabase(
+                navController.context.applicationContext
+            ).notificacionDao()
+                .contarNoLeidas(usuarioId)
+                .collect { cantidad ->
+                    value = cantidad
+                }
+        }
+    }
+
+
     val tituloPanel = when (rol) {
         Rol.ADMINISTRADOR -> "Panel del administrador"
         Rol.JEFE -> "Panel de jefatura"
@@ -37,6 +72,7 @@ fun HomeScreen(navController: NavHostController) {
 
     Scaffold(
         topBar = {
+
             TopAppBar(
                 title = {
                     Text(
@@ -44,11 +80,44 @@ fun HomeScreen(navController: NavHostController) {
                         fontWeight = FontWeight.Bold
                     )
                 },
+                actions = {
+                    if (
+                        rol == Rol.TECNICO ||
+                        rol == Rol.JEFE ||
+                        rol == Rol.ADMINISTRADOR
+                    ) {
+                        IconButton(
+                            onClick = {
+                                navController.navigate("notificaciones")
+                            }
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (noLeidas > 0) {
+                                        Badge {
+                                            Text(
+                                                if (noLeidas > 99) "99+"
+                                                else noLeidas.toString()
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = "Notificaciones",
+                                    tint = Color.White
+                                )
+                            }
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = AzulACIS,
                     titleContentColor = Color.White
                 )
             )
+
         }
     ) { paddingValues ->
 
