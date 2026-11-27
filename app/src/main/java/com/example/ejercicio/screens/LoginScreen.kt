@@ -18,12 +18,26 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.example.ejercicio.util.SesionInactividad
 import com.example.ejercicio.util.SesionUsuario
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import com.example.ejercicio.viewmodel.AuthViewModel
 
 @Composable
 fun LoginScreen(navController: NavHostController) {
+    val context = LocalContext.current
 
-    var usuario by remember { mutableStateOf("") }
-    var contrasena by remember { mutableStateOf("") }
+    val authViewModel: AuthViewModel = viewModel(
+        factory = AuthViewModel.factory(context.applicationContext as android.app.Application)
+    )
+
+    val login by authViewModel.login.collectAsState()
+
+    LaunchedEffect(authViewModel) {
+        authViewModel.asegurarAdministrador()
+    }
+
+    //var usuario by remember { mutableStateOf("") }
+    //var contrasena by remember { mutableStateOf("") }
 
     val azulACIS = Color(0xFF163C64)
 
@@ -70,8 +84,8 @@ fun LoginScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         OutlinedTextField(
-            value = usuario,
-            onValueChange = { usuario = it },
+            value = login.usuario,
+            onValueChange = authViewModel::onLoginUsuarioChange,
             label = { Text("Usuario") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -80,8 +94,8 @@ fun LoginScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = contrasena,
-            onValueChange = { contrasena = it },
+            value = login.clave,
+            onValueChange = authViewModel::onLoginClaveChange,
             label = { Text("Contraseña") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
@@ -96,29 +110,48 @@ fun LoginScreen(navController: NavHostController) {
         Button(
 
             onClick = {
-                // HU-16: registrar quién inició sesión
-                SesionUsuario.iniciarSesion(usuario)
+                authViewModel.iniciarSesion {
+                    SesionInactividad.cerradaPorInactividad = false
+                    SesionInactividad.registrarActividad()
 
-                SesionInactividad.cerradaPorInactividad = false
-                SesionInactividad.registrarActividad()
-
-                navController.navigate("home")
+                    navController.navigate("home") {
+                        popUpTo("login") {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                }
             },
 
+
+
             modifier = Modifier.fillMaxWidth(),
-            enabled = usuario.isNotBlank() &&
-                    contrasena.isNotBlank(),
+            enabled = login.usuario.isNotBlank() &&
+                    login.clave.isNotBlank() &&
+                    !login.cargando,
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = azulACIS
             )
-        ) {
+        )
+
+        {
             Text(
                 text = "Ingresar",
                 fontSize = 18.sp,
                 modifier = Modifier.padding(6.dp)
             )
         }
+        // Mostrar error si el inicio de sesión falla
+        login.error?.let { mensaje ->
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = mensaje,
+                color = Color(0xFFB00020),
+                fontSize = 14.sp
+            )
+        }
+
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -128,4 +161,5 @@ fun LoginScreen(navController: NavHostController) {
             color = Color.Gray
         )
     }
+
 }

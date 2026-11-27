@@ -43,6 +43,12 @@ import com.example.ejercicio.screens.ReasignarOrdenScreen
 
 import com.example.ejercicio.screens.ReprogramarOrdenScreen
 
+import com.example.ejercicio.screens.GestionUsuariosScreen
+
+
+import com.example.ejercicio.screens.RutaProtegida
+import com.example.ejercicio.model.Rol
+
 
 
 class MainActivity : ComponentActivity() {
@@ -57,9 +63,9 @@ class MainActivity : ComponentActivity() {
             val navController = rememberNavController()
 
             // HU-6: al abrir la app se eliminan los datos que ya superaron el plazo
-            LaunchedEffect(Unit) {
-                RetencionDatos.purgar(applicationContext)
-            }
+            // LaunchedEffect(Unit) {
+//     RetencionDatos.purgar(applicationContext)
+// }
 
             LaunchedEffect(Unit) {
                 while (true) {
@@ -185,6 +191,7 @@ class MainActivity : ComponentActivity() {
                         LocalesScreen(navController, clienteId)
                     }
 
+
                     composable(route = "equipos/{localId}") { backStackEntry ->
                         val localId = backStackEntry.arguments
                             ?.getString("localId")?.toLongOrNull() ?: 0L
@@ -194,6 +201,15 @@ class MainActivity : ComponentActivity() {
                     composable(route = "catalogos") {
                         CatalogosScreen(navController)
                     }
+                    composable(route = "usuarios") {
+                        RutaProtegida(
+                            navController,
+                            listOf(Rol.ADMINISTRADOR)
+                        ) {
+                            GestionUsuariosScreen(navController)
+                        }
+                    }
+
 
                     composable(route = "privacidad") {
                         PrivacidadScreen(navController)

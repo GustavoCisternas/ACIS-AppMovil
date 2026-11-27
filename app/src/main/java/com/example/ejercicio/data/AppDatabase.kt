@@ -20,7 +20,7 @@ import com.example.ejercicio.model.HistorialReprogramacion
 
 import com.example.ejercicio.model.HistorialReasignacion
 
-
+import com.example.ejercicio.model.Usuario
 
 
 @Database(
@@ -34,9 +34,10 @@ import com.example.ejercicio.model.HistorialReasignacion
         Tecnico::class,
         DisponibilidadTecnico::class,
         HistorialReasignacion::class,
-        HistorialReprogramacion::class
+        HistorialReprogramacion::class,
+        Usuario::class
     ],
-    version = 8,
+    version = 10,
     exportSchema = false
 )
 
@@ -58,11 +59,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tecnicoDao(): TecnicoDao
 
     abstract fun historialReasignacionDao(): HistorialReasignacionDao
-
     abstract fun historialReprogramacionDao(): HistorialReprogramacionDao
-
-
-
+    abstract fun usuarioDao(): UsuarioDao
 
     companion object {
 
@@ -229,40 +227,96 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-
-        private val MIGRATION_7_8 = object : Migration(7, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """
-            CREATE TABLE IF NOT EXISTS `historial_reprogramaciones` (
-                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                `ordenId` INTEGER NOT NULL,
-                `prioridadAnterior` TEXT NOT NULL,
-                `prioridadNueva` TEXT NOT NULL,
-                `fechaAnterior` INTEGER,
-                `fechaNueva` INTEGER,
-                `modificadoPor` TEXT NOT NULL,
-                `fechaModificacion` INTEGER NOT NULL,
-                FOREIGN KEY(`ordenId`)
-                    REFERENCES `ordenes_trabajo`(`id`)
-                    ON UPDATE NO ACTION
-                    ON DELETE CASCADE
+        // Todas las ramas se alinean en la versión 10.
+        // Hay bases v8 distintas: la de HU-18 tiene historial, la de EP-1 tiene usuarios.
+        // Hay bases v9 de EP-1 que pueden no tener historial.
+        private fun crearHistorialReprogramaciones(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `historial_reprogramaciones` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `ordenId` INTEGER NOT NULL,
+                    `prioridadAnterior` TEXT NOT NULL,
+                    `prioridadNueva` TEXT NOT NULL,
+                    `fechaAnterior` INTEGER,
+                    `fechaNueva` INTEGER,
+                    `modificadoPor` TEXT NOT NULL,
+                    `fechaModificacion` INTEGER NOT NULL,
+                    FOREIGN KEY(`ordenId`) REFERENCES `ordenes_trabajo`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
             )
-            """.trimIndent()
-                )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_historial_reprogramaciones_ordenId` " +
+                        "ON `historial_reprogramaciones` (`ordenId`)"
+            )
+        }
 
-                db.execSQL(
-                    """
-            CREATE INDEX IF NOT EXISTS
-            `index_historial_reprogramaciones_ordenId`
-            ON `historial_reprogramaciones` (`ordenId`)
-            """.trimIndent()
+        private fun crearUsuarios(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `usuarios` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `nombreUsuario` TEXT NOT NULL,
+                    `nombreCompleto` TEXT NOT NULL,
+                    `correo` TEXT NOT NULL,
+                    `claveHash` TEXT NOT NULL,
+                    `sal` TEXT NOT NULL,
+                    `rol` TEXT NOT NULL,
+                    `activo` INTEGER NOT NULL,
+                    `fechaCreacion` INTEGER NOT NULL
                 )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_nombreUsuario` " +
+                        "ON `usuarios` (`nombreUsuario`)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuarios_correo` " +
+                        "ON `usuarios` (`correo`)"
+            )
+        }
+
+        private fun agregarConsentimientoSiFalta(db: SupportSQLiteDatabase) {
+            var existe = false
+            db.query("PRAGMA table_info(`usuarios`)").use { cursor ->
+                val columnaNombre = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(columnaNombre) == "fechaConsentimiento") {
+                        existe = true
+                        break
+                    }
+                }
+            }
+            if (!existe) {
+                db.execSQL("ALTER TABLE `usuarios` ADD COLUMN `fechaConsentimiento` INTEGER")
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                crearUsuarios(db)
+                crearHistorialReprogramaciones(db)
+            }
+        }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                crearUsuarios(db)
+                crearHistorialReprogramaciones(db)
+                agregarConsentimientoSiFalta(db)
+            }
+        }
 
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                crearUsuarios(db)
+                crearHistorialReprogramaciones(db)
+                agregarConsentimientoSiFalta(db)
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -278,7 +332,9 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .build()
 

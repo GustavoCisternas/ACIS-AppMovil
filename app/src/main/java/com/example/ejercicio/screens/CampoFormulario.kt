@@ -21,7 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 @Composable
 fun CampoFormulario(
     valor: String,
@@ -31,7 +34,9 @@ fun CampoFormulario(
     error: String?,
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
-    minLines: Int = 1
+    minLines: Int = 1,
+    tipoTeclado: KeyboardType = KeyboardType.Text,
+    esClave: Boolean = false
 ) {
     // Recuerda el último mensaje para que se vea mientras se anima su salida
     var ultimoError by remember { mutableStateOf("") }
@@ -41,6 +46,14 @@ fun CampoFormulario(
         value = valor,
         onValueChange = onCambio,
         label = { Text(etiqueta) },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = tipoTeclado
+        ),
+        visualTransformation = if (esClave) {
+            PasswordVisualTransformation()
+        } else {
+            VisualTransformation.None
+        },
         leadingIcon = { Icon(icono, contentDescription = null) },
         trailingIcon = {
             AnimatedVisibility(
