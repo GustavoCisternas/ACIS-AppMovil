@@ -50,6 +50,12 @@ interface EquipoDao {
     ): Int
 
 
+    // HU-21: consultar equipo asociado a una orden
+    @Query("SELECT * FROM equipos WHERE id = :id LIMIT 1")
+    fun obtenerPorId(id: Long): Flow<Equipo?>
+
+
+
     @Insert
     suspend fun insertar(equipo: Equipo): Long
 }

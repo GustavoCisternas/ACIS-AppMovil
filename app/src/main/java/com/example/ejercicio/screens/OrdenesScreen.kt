@@ -108,11 +108,29 @@ fun OrdenesScreen(
     }
 
 // Después aplicar la búsqueda
-    val filtradas = ordenesPermitidas.filter {
-        codigoOrden(it).contains(busqueda, ignoreCase = true) ||
-                it.cliente.contains(busqueda, ignoreCase = true) ||
-                it.tecnico.contains(busqueda, ignoreCase = true)
-    }
+
+// HU-21: ordenar por fecha programada y prioridad
+    val filtradas = ordenesPermitidas
+        .filter {
+            codigoOrden(it).contains(busqueda, ignoreCase = true) ||
+                    it.cliente.contains(busqueda, ignoreCase = true) ||
+                    it.tecnico.contains(busqueda, ignoreCase = true)
+        }
+        .sortedWith(
+            compareBy<OrdenTrabajo> {
+                it.fechaProgramada ?: Long.MAX_VALUE
+            }.thenBy {
+                when (it.prioridad.trim().lowercase()) {
+                    "alta" -> 0
+                    "media" -> 1
+                    "baja" -> 2
+                    else -> 3
+                }
+            }.thenBy {
+                it.id
+            }
+        )
+
 
 
     Scaffold(
@@ -212,6 +230,25 @@ private fun codigoOrden(orden: OrdenTrabajo): String = "OT-%03d".format(orden.id
 @Composable
 private fun TarjetaOrden(orden: OrdenTrabajo, onClick: () -> Unit) {
 
+
+    // HU-21: obtener información del local y equipo
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    val database = remember(context) {
+        AppDatabase.getDatabase(context.applicationContext)
+    }
+
+    val local by remember(database, orden.localId) {
+        orden.localId?.let { database.localDao().obtenerPorId(it) }
+            ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsState(initial = null)
+
+    val equipo by remember(database, orden.equipoId) {
+        orden.equipoId?.let { database.equipoDao().obtenerPorId(it) }
+            ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsState(initial = null)
+
+
     // El color del estado cambia con una animación suave
     val colorEstado by animateColorAsState(
         targetValue = when (orden.estado) {
@@ -241,6 +278,35 @@ private fun TarjetaOrden(orden: OrdenTrabajo, onClick: () -> Unit) {
                 color = AzulOrdenes
             )
             Text(text = "Cliente: ${orden.cliente}", fontSize = 15.sp)
+
+            Text(
+                text = "Local: ${local?.nombre ?: "No especificado"}",
+                fontSize = 14.sp,
+                color = Color.DarkGray
+            )
+
+            Text(
+                text = "Equipo: " +
+                        (equipo?.let {
+                            "${it.tipo} - ${it.marca} ${it.modelo}"
+                        } ?: "No especificado"),
+                fontSize = 14.sp,
+                color = Color.DarkGray
+            )
+
+
+            Text(
+                text = "Fecha programada: " +
+                        (orden.fechaProgramada?.let {
+                            java.text.SimpleDateFormat(
+                                "dd/MM/yyyy",
+                                java.util.Locale("es", "CL")
+                            ).format(java.util.Date(it))
+                        } ?: "Sin programar"),
+                fontSize = 14.sp,
+                color = Color.DarkGray
+            )
+
             Text(
                 text = "${orden.tipo} · Prioridad ${orden.prioridad}",
                 fontSize = 14.sp,
