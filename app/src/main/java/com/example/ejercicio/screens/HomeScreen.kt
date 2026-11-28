@@ -190,6 +190,22 @@ fun HomeScreen(navController: NavHostController) {
                     )
                 }
             }
+            // HU-22: Acceso a ruta sugerida
+            if (rol == Rol.TECNICO) {
+                OutlinedButton(
+                    onClick = {
+                        navController.navigate("ruta_sugerida")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = "Ruta sugerida",
+                        color = AzulACIS,
+                        modifier = Modifier.padding(8.dp)
+                    )
+                }
+            }
 
             if (rol == Rol.ADMINISTRADOR) {
                 Button(

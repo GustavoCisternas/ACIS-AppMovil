@@ -14,6 +14,32 @@ interface OrdenTrabajoDao {
     @Query("SELECT * FROM ordenes_trabajo ORDER BY fechaCreacion DESC")
     fun obtenerTodas(): Flow<List<OrdenTrabajo>>
 
+
+    // HU-22: consultar las órdenes programadas para una jornada
+    // HU-22: consultar las visitas del técnico conectado
+    @Query("""
+    SELECT * FROM ordenes_trabajo
+    WHERE fechaProgramada >= :inicioDia
+      AND fechaProgramada < :finDia
+      AND tecnico = :tecnico COLLATE NOCASE
+      AND estado IN ('Asignada', 'Aceptada', 'En proceso')
+    ORDER BY
+      CASE LOWER(TRIM(prioridad))
+        WHEN 'alta' THEN 0
+        WHEN 'media' THEN 1
+        WHEN 'baja' THEN 2
+        ELSE 3
+      END,
+      fechaProgramada ASC,
+      id ASC
+""")
+    fun obtenerVisitasDelDia(
+        inicioDia: Long,
+        finDia: Long,
+        tecnico: String
+    ): Flow<List<OrdenTrabajo>>
+
+
     @Query("SELECT * FROM ordenes_trabajo WHERE id = :id")
     fun obtenerPorId(id: Long): Flow<OrdenTrabajo?>
 

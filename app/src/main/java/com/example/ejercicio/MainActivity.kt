@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 
 import com.example.ejercicio.screens.NotificacionesScreen
+import com.example.ejercicio.screens.RutaSugeridaScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -148,6 +149,22 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "ordenes") {
                         OrdenesScreen(navController)
+                    }
+                    // HU-22: Ruta sugerida de visitas
+                    composable(route = "ruta_sugerida") {
+                        RutaProtegida(
+                            navController,
+                            listOf(Rol.TECNICO)
+                        ) {
+                            RutaSugeridaScreen(
+                                onVolver = {
+                                    navController.popBackStack()
+                                },
+                                onAbrirOrden = { orden ->
+                                    navController.navigate("detalle/${orden.id}")
+                                }
+                            )
+                        }
                     }
 
                     // HU-20: pantalla de notificaciones
