@@ -124,13 +124,138 @@ fun rememberPermisoCamara(): (onConcedido: () -> Unit) -> Unit =
         consecuenciaSiSeNiega = "Sin este permiso no podrás registrar la fotografía de la evidencia."
     )
 
-// Versión lista para usar en el check-in / check-out
+// HU-28: permiso de ubicacion para check-in y check-out
 @Composable
-fun rememberPermisoUbicacion(): (onConcedido: () -> Unit) -> Unit =
-    rememberPermisoConExplicacion(
-        permiso = Manifest.permission.ACCESS_FINE_LOCATION,
-        titulo = "Permiso de ubicación",
-        motivo = "ACIS usa tu ubicación solo al registrar el check-in y el check-out, " +
-                "para comprobar que estuviste en el local del cliente.",
-        consecuenciaSiSeNiega = "Sin este permiso no podrás registrar el check-in ni el check-out."
-    )
+fun rememberPermisoUbicacion(): (onConcedido: () -> Unit) -> Unit {
+
+    val context = LocalContext.current
+
+    var accionPendiente by remember {
+        mutableStateOf<(() -> Unit)?>(null)
+    }
+
+    var mostrarExplicacion by remember {
+        mutableStateOf(false)
+    }
+
+    var mostrarDenegado by remember {
+        mutableStateOf(false)
+    }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permisos ->
+
+        val accion = accionPendiente
+        accionPendiente = null
+
+        val precisa = permisos[
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ] == true
+
+        if (precisa) {
+            accion?.invoke()
+        } else {
+            mostrarDenegado = true
+        }
+    }
+
+    if (mostrarExplicacion) {
+        AlertDialog(
+            onDismissRequest = {
+                mostrarExplicacion = false
+                accionPendiente = null
+            },
+            title = {
+                Text("Permiso de ubicación")
+            },
+            text = {
+                Text(
+                    "ACIS utiliza tu ubicación únicamente " +
+                            "al registrar el check-in y el check-out " +
+                            "de una orden de trabajo."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarExplicacion = false
+
+                    launcher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }) {
+                    Text("Continuar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    mostrarExplicacion = false
+                    accionPendiente = null
+                }) {
+                    Text("Ahora no")
+                }
+            }
+        )
+    }
+
+    if (mostrarDenegado) {
+        AlertDialog(
+            onDismissRequest = {
+                mostrarDenegado = false
+            },
+            title = {
+                Text("Ubicación precisa no autorizada")
+            },
+            text = {
+                Text(
+                    "Para registrar el check-in o check-out " +
+                            "debes permitir el acceso a tu ubicación precisa."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarDenegado = false
+
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts(
+                            "package",
+                            context.packageName,
+                            null
+                        )
+                    )
+
+                    context.startActivity(intent)
+                }) {
+                    Text("Abrir ajustes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    mostrarDenegado = false
+                }) {
+                    Text("Cerrar")
+                }
+            }
+        )
+    }
+
+    return { onConcedido ->
+
+        val permisoConcedido =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+        if (permisoConcedido) {
+            onConcedido()
+        } else {
+            accionPendiente = onConcedido
+            mostrarExplicacion = true
+        }
+    }
+}

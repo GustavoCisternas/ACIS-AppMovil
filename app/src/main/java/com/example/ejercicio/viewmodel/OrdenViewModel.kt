@@ -30,6 +30,8 @@ import com.example.ejercicio.model.HistorialReprogramacion
 import com.example.ejercicio.model.HistorialPostergacionCancelacion
 import com.example.ejercicio.model.Rol
 
+import com.example.ejercicio.util.UbicacionUtils
+
 
 
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
@@ -288,6 +290,147 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             dao.actualizar(orden.copy(estado = nuevoEstado))
         }
     }
+
+    // HU-28: registrar entrada al local
+    fun registrarCheckIn(
+        idOrden: Long,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        registrarControlVisita(
+            idOrden = idOrden,
+            esSalida = false,
+            onExito = onExito,
+            onError = onError
+        )
+    }
+
+    // HU-28: registrar salida del local
+    fun registrarCheckOut(
+        idOrden: Long,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        registrarControlVisita(
+            idOrden = idOrden,
+            esSalida = true,
+            onExito = onExito,
+            onError = onError
+        )
+    }
+
+    // HU-28: obtener ubicación y guardar registro
+    private fun registrarControlVisita(
+        idOrden: Long,
+        esSalida: Boolean,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                check(SesionUsuario.rolActual == Rol.TECNICO) {
+                    "Solo un técnico puede realizar este registro"
+                }
+
+                val usuarioId = SesionUsuario.idActual
+                    ?: error("Debes iniciar sesión nuevamente")
+
+                val tecnico = tecnicoDao
+                    .obtenerPorUsuarioId(usuarioId)
+                    ?: error("No se encontró el técnico asociado")
+
+                val orden = dao.obtenerPorId(idOrden).first()
+                    ?: error("No se encontró la orden de trabajo")
+
+                check(
+                    orden.tecnico.equals(
+                        tecnico.nombre,
+                        ignoreCase = true
+                    )
+                ) {
+                    "Esta orden no está asignada a tu usuario"
+                }
+
+                if (esSalida) {
+                    check(orden.estado == "Completada") {
+                        "Debes finalizar el trabajo antes del check-out"
+                    }
+
+                    check(orden.fechaCheckIn != null) {
+                        "Debes registrar primero el check-in"
+                    }
+
+                    check(orden.fechaCheckOut == null) {
+                        "El check-out ya fue registrado"
+                    }
+                } else {
+                    check(
+                        orden.estado in listOf(
+                            "Asignada",
+                            "Aceptada",
+                            "En proceso"
+                        )
+                    ) {
+                        "Esta orden no permite registrar check-in"
+                    }
+
+                    check(orden.fechaCheckIn == null) {
+                        "El check-in ya fue registrado"
+                    }
+                }
+
+                val ubicacion = UbicacionUtils.obtenerUbicacion(
+                    getApplication<Application>()
+                ) ?: error(
+                    "No se pudo obtener tu ubicación. " +
+                            "Verifica que el GPS esté activado."
+                )
+
+                check(
+                    SesionUsuario.idActual == usuarioId &&
+                            SesionUsuario.rolActual == Rol.TECNICO
+                ) {
+                    "La sesión ha cambiado. Inicia sesión nuevamente"
+                }
+
+                val fecha = System.currentTimeMillis()
+
+                val filasActualizadas = if (esSalida) {
+                    dao.registrarCheckOut(
+                        ordenId = idOrden,
+                        tecnico = tecnico.nombre,
+                        fecha = fecha,
+                        latitud = ubicacion.latitude,
+                        longitud = ubicacion.longitude
+                    )
+                } else {
+                    dao.registrarCheckIn(
+                        ordenId = idOrden,
+                        tecnico = tecnico.nombre,
+                        fecha = fecha,
+                        latitud = ubicacion.latitude,
+                        longitud = ubicacion.longitude
+                    )
+                }
+
+                check(filasActualizadas == 1) {
+                    "No se pudo realizar el registro. " +
+                            "Verifica el estado de la orden."
+                }
+
+                onExito()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al registrar la ubicación"
+                )
+            }
+        }
+    }
+
+
     // HU-27: guardar diagnóstico, actividades y materiales
     fun guardarIntervencion(
         idOrden: Long,
@@ -364,6 +507,13 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 database.withTransaction {
+                    // HU-28: verificar check-in antes de finalizar
+                    val ordenActual = dao.obtenerPorId(idOrden).first()
+                        ?: error("No se encontró la orden de trabajo")
+
+                    check(ordenActual.fechaCheckIn != null) {
+                        "Debes registrar el check-in antes de finalizar el trabajo"
+                    }
 
                     val filasActualizadas =
                         dao.guardarIntervencion(

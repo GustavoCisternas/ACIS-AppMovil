@@ -1,4 +1,3 @@
-
 package com.example.ejercicio.model
 
 import androidx.room.ColumnInfo
@@ -34,5 +33,18 @@ data class OrdenTrabajo(
     val actividades: String = "",
 
     @ColumnInfo(defaultValue = "''")
-    val materiales: String = ""
+    val materiales: String = "",
+
+    // Registro de check-in
+    val fechaCheckIn: Long? = null,
+    val latitudCheckIn: Double? = null,
+    val longitudCheckIn: Double? = null,
+
+    // HU-28: registro de check-out
+    val fechaCheckOut: Long? = null,
+    val latitudCheckOut: Double? = null,
+    val longitudCheckOut: Double? = null,
+
+    // HU-28: duracion de la atencion
+    val duracionAtencionMs: Long? = null
 )

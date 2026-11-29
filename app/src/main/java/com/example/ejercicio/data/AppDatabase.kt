@@ -47,7 +47,7 @@ import com.example.ejercicio.model.Notificacion
         Notificacion::class
 
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 
@@ -412,6 +412,40 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        // HU-28: registro de check-in y check-out
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN fechaCheckIn INTEGER"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN latitudCheckIn REAL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN longitudCheckIn REAL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN fechaCheckOut INTEGER"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN latitudCheckOut REAL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN longitudCheckOut REAL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN duracionAtencionMs INTEGER"
+                )
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -433,7 +467,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_10_11,
                         MIGRATION_11_12,
                         MIGRATION_12_13,
-                        MIGRATION_13_14
+                        MIGRATION_13_14,
+                        MIGRATION_14_15
                     )
                     .build()
 

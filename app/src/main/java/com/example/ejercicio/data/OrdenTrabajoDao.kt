@@ -10,6 +10,47 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface OrdenTrabajoDao {
+    // HU-28: registrar check-in
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET fechaCheckIn = :fecha,
+            latitudCheckIn = :latitud,
+            longitudCheckIn = :longitud
+        WHERE id = :ordenId
+            AND tecnico = :tecnico COLLATE NOCASE
+            AND estado IN ('Asignada', 'Aceptada', 'En proceso')
+            AND fechaCheckIn IS NULL
+            AND fechaCheckOut IS NULL
+    """)
+    suspend fun registrarCheckIn(
+        ordenId: Long,
+        tecnico: String,
+        fecha: Long,
+        latitud: Double,
+        longitud: Double
+    ): Int
+
+    // HU-28: registrar check-out y calcular duración
+    @Query("""
+        UPDATE ordenes_trabajo
+        SET fechaCheckOut = :fecha,
+            latitudCheckOut = :latitud,
+            longitudCheckOut = :longitud,
+            duracionAtencionMs = :fecha - fechaCheckIn
+        WHERE id = :ordenId
+            AND tecnico = :tecnico COLLATE NOCASE
+            AND estado = 'Completada'
+            AND fechaCheckIn IS NOT NULL
+            AND fechaCheckOut IS NULL
+            AND :fecha >= fechaCheckIn
+    """)
+    suspend fun registrarCheckOut(
+        ordenId: Long,
+        tecnico: String,
+        fecha: Long,
+        latitud: Double,
+        longitud: Double
+    ): Int
 
     // HU-27: guardar el registro de intervención
     @Query("""

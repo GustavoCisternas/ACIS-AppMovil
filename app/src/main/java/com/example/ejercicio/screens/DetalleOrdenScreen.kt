@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.flowOf
 
 import com.example.ejercicio.model.Rol
 import com.example.ejercicio.util.SesionUsuario
+import com.example.ejercicio.util.rememberPermisoUbicacion
+import com.example.ejercicio.model.OrdenTrabajo
 
 
 private val AzulDetalle = Color(0xFF163C64)
@@ -44,6 +46,16 @@ fun DetalleOrdenScreen(
     val id = idOrden.toLongOrNull() ?: -1L
     val orden by remember(id) { viewModel.obtenerOrden(id) }.collectAsState(initial = null)
     var mensaje by remember { mutableStateOf("") }
+    // HU-28: control de entrada y salida
+    val solicitarPermisoUbicacion = rememberPermisoUbicacion()
+
+    var registrandoVisita by remember(id) {
+        mutableStateOf(false)
+    }
+
+    var errorVisita by remember(id) {
+        mutableStateOf<String?>(null)
+    }
 
     // HU-19: recuperar historial de postergaciones y cancelaciones
     val historialPlanificacion by remember(id) {
@@ -228,6 +240,219 @@ fun DetalleOrdenScreen(
                         nombreLocal = actual.cliente
                     )
                 }
+
+                // HU-28: control de entrada y salida del local
+                if (SesionUsuario.rolActual == Rol.TECNICO) {
+
+                    val formatoVisita = SimpleDateFormat(
+                        "dd/MM/yyyy HH:mm:ss",
+                        Locale.forLanguageTag("es-CL")
+                    )
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+
+                            Text(
+                                text = "Control de visita",
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle,
+                                fontSize = 18.sp
+                            )
+
+                            Text(
+                                text = "Registra tu entrada y salida del local.",
+                                color = Color.Gray,
+                                fontSize = 14.sp
+                            )
+
+                            // Registro de entrada
+                            Text(
+                                text = "Check-in",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            if (actual.fechaCheckIn != null) {
+
+                                Text(
+                                    text = formatoVisita.format(
+                                        Date(actual.fechaCheckIn)
+                                    ),
+                                    color = Color(0xFF228B55)
+                                )
+
+                                Text(
+                                    text = "Ubicación: ${actual.latitudCheckIn}, " +
+                                            "${actual.longitudCheckIn}",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray
+                                )
+
+                            } else {
+
+                                Text("Entrada pendiente")
+
+                                if (
+                                    estado in listOf(
+                                        "Asignada",
+                                        "Aceptada",
+                                        "En proceso"
+                                    )
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            solicitarPermisoUbicacion {
+                                                registrandoVisita = true
+                                                errorVisita = null
+
+                                                viewModel.registrarCheckIn(
+                                                    idOrden = actual.id,
+                                                    onExito = {
+                                                        registrandoVisita = false
+                                                        mensaje = "Check-in registrado correctamente"
+                                                    },
+                                                    onError = {
+                                                        registrandoVisita = false
+                                                        errorVisita = it
+                                                    }
+                                                )
+                                            }
+                                        },
+                                        enabled = !registrandoVisita,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AzulDetalle
+                                        )
+                                    ) {
+                                        Text("Registrar check-in")
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+
+                            // Registro de salida
+                            Text(
+                                text = "Check-out",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            if (actual.fechaCheckOut != null) {
+
+                                Text(
+                                    text = formatoVisita.format(
+                                        Date(actual.fechaCheckOut)
+                                    ),
+                                    color = Color(0xFF228B55)
+                                )
+
+                                Text(
+                                    text = "Ubicación: ${actual.latitudCheckOut}, " +
+                                            "${actual.longitudCheckOut}",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray
+                                )
+
+                            } else {
+
+                                Text("Salida pendiente")
+
+                                if (
+                                    estado == "Completada" &&
+                                    actual.fechaCheckIn != null
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            solicitarPermisoUbicacion {
+                                                registrandoVisita = true
+                                                errorVisita = null
+
+                                                viewModel.registrarCheckOut(
+                                                    idOrden = actual.id,
+                                                    onExito = {
+                                                        registrandoVisita = false
+                                                        mensaje = "Check-out registrado correctamente"
+                                                    },
+                                                    onError = {
+                                                        registrandoVisita = false
+                                                        errorVisita = it
+                                                    }
+                                                )
+                                            }
+                                        },
+                                        enabled = !registrandoVisita,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF228B55)
+                                        )
+                                    ) {
+                                        Text("Registrar check-out")
+                                    }
+
+                                } else {
+                                    Text(
+                                        text = "Debes registrar el check-in y finalizar el trabajo.",
+                                        fontSize = 13.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                            }
+
+                            // Tiempo total de atención
+                            actual.duracionAtencionMs?.let { duracion ->
+
+                                HorizontalDivider()
+
+                                val segundosTotales = duracion / 1000
+                                val horas = segundosTotales / 3600
+                                val minutos = (segundosTotales % 3600) / 60
+                                val segundos = segundosTotales % 60
+
+                                Text(
+                                    text = "Tiempo total de atención",
+                                    fontWeight = FontWeight.Bold,
+                                    color = AzulDetalle
+                                )
+
+                                Text(
+                                    text = "${horas} h ${minutos} min ${segundos} s",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF228B55)
+                                )
+                            }
+
+                            if (registrandoVisita) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Text(
+                                    text = "Obteniendo ubicación GPS...",
+                                    fontSize = 13.sp,
+                                    color = Color.Gray
+                                )
+                            }
+
+                            errorVisita?.let {
+                                Text(
+                                    text = it,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
 
                 // Aparece solo cuando la OT ya tiene diagnóstico
 
