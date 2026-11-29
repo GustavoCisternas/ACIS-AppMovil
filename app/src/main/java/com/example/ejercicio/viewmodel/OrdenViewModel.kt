@@ -288,6 +288,118 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             dao.actualizar(orden.copy(estado = nuevoEstado))
         }
     }
+    // HU-27: guardar diagnóstico, actividades y materiales
+    fun guardarIntervencion(
+        idOrden: Long,
+        diagnostico: String,
+        actividades: String,
+        materiales: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                check(SesionUsuario.rolActual == Rol.TECNICO) {
+                    "Solo un técnico puede registrar la intervención"
+                }
+
+                val usuarioId = SesionUsuario.idActual
+                    ?: error("Debes iniciar sesión nuevamente")
+
+                val tecnico = tecnicoDao
+                    .obtenerPorUsuarioId(usuarioId)
+                    ?: error("No se encontró el técnico asociado")
+
+                val filasActualizadas = dao.guardarIntervencion(
+                    ordenId = idOrden,
+                    diagnostico = diagnostico,
+                    actividades = actividades,
+                    materiales = materiales,
+                    tecnico = tecnico.nombre
+                )
+
+                check(filasActualizadas == 1) {
+                    "No se pudo guardar la intervención"
+                }
+
+                onExito()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al guardar la intervención"
+                )
+            }
+        }
+    }
+
+    // HU-27: guardar intervención y finalizar la OT
+    fun finalizarIntervencion(
+        idOrden: Long,
+        diagnostico: String,
+        actividades: String,
+        materiales: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                check(SesionUsuario.rolActual == Rol.TECNICO) {
+                    "Solo un técnico puede finalizar la orden"
+                }
+
+                val usuarioId = SesionUsuario.idActual
+                    ?: error("No hay una sesión activa")
+
+                val tecnico = tecnicoDao
+                    .obtenerPorUsuarioId(usuarioId)
+                    ?: error("No se encontró el técnico asociado")
+
+                val errorValidacion =
+                    ValidadorOrden.validarDiagnostico(diagnostico)
+
+                require(errorValidacion == null) {
+                    errorValidacion ?: "Diagnóstico no válido"
+                }
+
+                database.withTransaction {
+
+                    val filasActualizadas =
+                        dao.guardarIntervencion(
+                            ordenId = idOrden,
+                            diagnostico = diagnostico.trim(),
+                            actividades = actividades.trim(),
+                            materiales = materiales.trim(),
+                            tecnico = tecnico.nombre
+                        )
+
+                    check(filasActualizadas == 1) {
+                        "No se pudo guardar la intervención"
+                    }
+
+                    val ordenActualizada =
+                        dao.obtenerPorId(idOrden).first()
+                            ?: error("No se encontró la orden")
+
+                    dao.actualizar(
+                        ordenActualizada.copy(
+                            estado = "Completada"
+                        )
+                    )
+                }
+
+                onExito()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(
+                    e.message ?: "Error al finalizar la orden"
+                )
+            }
+        }
+    }
 
     // ---------- Diagnóstico para cerrar la OT ----------
     private val _diagnostico = MutableStateFlow("")

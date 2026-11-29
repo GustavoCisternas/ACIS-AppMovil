@@ -11,6 +11,25 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface OrdenTrabajoDao {
 
+    // HU-27: guardar el registro de intervención
+    @Query("""
+    UPDATE ordenes_trabajo
+    SET diagnostico = :diagnostico,
+        actividades = :actividades,
+        materiales = :materiales
+    WHERE id = :ordenId
+        AND estado = 'En proceso'
+        AND tecnico = :tecnico COLLATE NOCASE
+""")
+    suspend fun guardarIntervencion(
+        ordenId: Long,
+        diagnostico: String,
+        actividades: String,
+        materiales: String,
+        tecnico: String
+    ): Int
+
+
     @Query("SELECT * FROM ordenes_trabajo ORDER BY fechaCreacion DESC")
     fun obtenerTodas(): Flow<List<OrdenTrabajo>>
 

@@ -43,8 +43,6 @@ fun DetalleOrdenScreen(
 ) {
     val id = idOrden.toLongOrNull() ?: -1L
     val orden by remember(id) { viewModel.obtenerOrden(id) }.collectAsState(initial = null)
-    val diagnostico by viewModel.diagnostico.collectAsState()
-    val errorDiagnostico by viewModel.errorDiagnostico.collectAsState()
     var mensaje by remember { mutableStateOf("") }
 
     // HU-19: recuperar historial de postergaciones y cancelaciones
@@ -232,10 +230,21 @@ fun DetalleOrdenScreen(
                 }
 
                 // Aparece solo cuando la OT ya tiene diagnóstico
-                AnimatedVisibility(visible = actual.diagnostico.isNotEmpty()) {
+
+                // HU-27: visualizar intervención registrada
+                AnimatedVisibility(
+                    visible = estado != "En proceso" &&
+                            (
+                                    actual.diagnostico.isNotBlank() ||
+                                            actual.actividades.isNotBlank() ||
+                                            actual.materiales.isNotBlank()
+                                    )
+                ) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(
@@ -243,15 +252,52 @@ fun DetalleOrdenScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Diagnóstico",
+                                text = "Intervención registrada",
                                 fontWeight = FontWeight.Bold,
                                 color = AzulDetalle,
                                 fontSize = 18.sp
                             )
-                            Text(actual.diagnostico)
+
+                            Text(
+                                text = "Diagnóstico",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                actual.diagnostico.ifBlank {
+                                    "Sin diagnóstico registrado"
+                                }
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Actividades realizadas",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                actual.actividades.ifBlank {
+                                    "Sin actividades registradas"
+                                }
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Materiales utilizados",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                actual.materiales.ifBlank {
+                                    "Sin materiales registrados"
+                                }
+                            )
                         }
                     }
                 }
+
 
                 // HU-16: permitir asignar una OT creada
                 AnimatedVisibility(visible = estado == "Creada") {
@@ -501,33 +547,189 @@ fun DetalleOrdenScreen(
                     }
                 }
 
-                // Para finalizar hay que escribir un diagnóstico válido
-                AnimatedVisibility(visible = estado == "En proceso") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CampoFormulario(
-                            valor = diagnostico,
-                            onCambio = viewModel::onDiagnosticoChange,
-                            etiqueta = "Diagnóstico del equipo",
-                            icono = Icons.Default.Build,
-                            error = errorDiagnostico,
-                            singleLine = false,
-                            minLines = 3
-                        )
-                        Button(
-                            onClick = {
-                                viewModel.finalizarOrden(actual) {
-                                    mensaje = "Trabajo finalizado correctamente"
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF228B55)
-                            )
+
+                // HU-27: registro de intervención
+                if (
+                    SesionUsuario.rolActual == Rol.TECNICO &&
+                    estado == "En proceso"
+                ) {
+                    var diagnosticoIntervencion by remember(actual.id) {
+                        mutableStateOf(actual.diagnostico)
+                    }
+
+                    var actividadesIntervencion by remember(actual.id) {
+                        mutableStateOf(actual.actividades)
+                    }
+
+                    var materialesIntervencion by remember(actual.id) {
+                        mutableStateOf(actual.materiales)
+                    }
+
+                    var guardando by remember(actual.id) {
+                        mutableStateOf(false)
+                    }
+
+                    var errorIntervencion by remember(actual.id) {
+                        mutableStateOf<String?>(null)
+                    }
+
+                    var cambiosGuardados by remember(actual.id) {
+                        mutableStateOf(true)
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Finalizar trabajo")
+                            Text(
+                                text = "Registro de intervención",
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle,
+                                fontSize = 18.sp
+                            )
+
+                            Text(
+                                text = "Registra el trabajo realizado en el equipo.",
+                                fontSize = 14.sp,
+                                color = Color.Gray
+                            )
+
+                            OutlinedTextField(
+                                value = diagnosticoIntervencion,
+                                onValueChange = {
+                                    diagnosticoIntervencion = it
+                                    cambiosGuardados = false
+                                    errorIntervencion = null
+                                },
+                                label = {
+                                    Text("Diagnóstico del equipo")
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3,
+                                enabled = !guardando
+                            )
+
+                            OutlinedTextField(
+                                value = actividadesIntervencion,
+                                onValueChange = {
+                                    actividadesIntervencion = it
+                                    cambiosGuardados = false
+                                    errorIntervencion = null
+                                },
+                                label = {
+                                    Text("Actividades realizadas")
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3,
+                                enabled = !guardando
+                            )
+
+                            OutlinedTextField(
+                                value = materialesIntervencion,
+                                onValueChange = {
+                                    materialesIntervencion = it
+                                    cambiosGuardados = false
+                                    errorIntervencion = null
+                                },
+                                label = {
+                                    Text("Materiales utilizados")
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3,
+                                enabled = !guardando
+                            )
+
+                            Text(
+                                text = when {
+                                    guardando -> "Guardando información..."
+                                    cambiosGuardados -> "Cambios guardados"
+                                    else -> "Cambios pendientes de guardar"
+                                },
+                                fontSize = 13.sp,
+                                color = if (cambiosGuardados && !guardando)
+                                    Color(0xFF228B55)
+                                else
+                                    Color(0xFFB7791F)
+                            )
+
+                            errorIntervencion?.let {
+                                Text(
+                                    text = it,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 13.sp
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    guardando = true
+                                    errorIntervencion = null
+
+                                    viewModel.guardarIntervencion(
+                                        idOrden = actual.id,
+                                        diagnostico = diagnosticoIntervencion,
+                                        actividades = actividadesIntervencion,
+                                        materiales = materialesIntervencion,
+                                        onExito = {
+                                            guardando = false
+                                            cambiosGuardados = true
+                                            mensaje = "Intervención guardada correctamente"
+                                        },
+                                        onError = {
+                                            guardando = false
+                                            errorIntervencion = it
+                                        }
+                                    )
+                                },
+                                enabled = !guardando,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AzulDetalle
+                                )
+                            ) {
+                                Text("Guardar intervención")
+                            }
+
+                            Button(
+                                onClick = {
+                                    guardando = true
+                                    errorIntervencion = null
+
+                                    viewModel.finalizarIntervencion(
+                                        idOrden = actual.id,
+                                        diagnostico = diagnosticoIntervencion,
+                                        actividades = actividadesIntervencion,
+                                        materiales = materialesIntervencion,
+                                        onExito = {
+                                            guardando = false
+                                            cambiosGuardados = true
+                                            mensaje = "Trabajo finalizado correctamente"
+                                        },
+                                        onError = {
+                                            guardando = false
+                                            errorIntervencion = it
+                                        }
+                                    )
+                                },
+                                enabled = !guardando,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF228B55)
+                                )
+                            ) {
+                                Text("Finalizar trabajo")
+                            }
                         }
                     }
                 }
+
 
                 OutlinedButton(
                     onClick = { navController.navigate("evidencia/$idOrden") },

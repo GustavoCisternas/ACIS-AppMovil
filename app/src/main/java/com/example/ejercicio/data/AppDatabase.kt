@@ -47,7 +47,7 @@ import com.example.ejercicio.model.Notificacion
         Notificacion::class
 
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 
@@ -399,7 +399,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // HU-27: agregar actividades y materiales
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
 
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN actividades TEXT NOT NULL DEFAULT ''"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN materiales TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -420,7 +432,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_9_10,
                         MIGRATION_10_11,
                         MIGRATION_11_12,
-                        MIGRATION_12_13
+                        MIGRATION_12_13,
+                        MIGRATION_13_14
                     )
                     .build()
 
