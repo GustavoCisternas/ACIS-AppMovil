@@ -223,6 +223,13 @@ fun DetalleOrdenScreen(
                         Text(actual.descripcion)
                     }
                 }
+                // HU-23: mostrar ubicacion del local
+                if (SesionUsuario.rolActual == Rol.TECNICO) {
+                    MapaLocal(
+                        direccion = actual.direccion,
+                        nombreLocal = actual.cliente
+                    )
+                }
 
                 // Aparece solo cuando la OT ya tiene diagnóstico
                 AnimatedVisibility(visible = actual.diagnostico.isNotEmpty()) {
