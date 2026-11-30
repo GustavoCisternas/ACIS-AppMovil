@@ -32,6 +32,7 @@ import com.example.ejercicio.model.Rol
 
 import com.example.ejercicio.util.UbicacionUtils
 import com.example.ejercicio.model.Notificacion
+import com.example.ejercicio.util.HoraConfiableUtils
 
 
 
@@ -523,7 +524,15 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     "La sesión ha cambiado. Inicia sesión nuevamente"
                 }
 
-                val fecha = System.currentTimeMillis()
+                // HU-30: obtener y validar la hora del servidor
+                val fecha = HoraConfiableUtils.obtenerHoraConfiable()
+
+                check(
+                    SesionUsuario.idActual == usuarioId &&
+                            SesionUsuario.rolActual == Rol.TECNICO
+                ) {
+                    "La sesión ha cambiado. Inicia sesión nuevamente"
+                }
 
                 val filasActualizadas = if (esSalida) {
                     dao.registrarCheckOut(
