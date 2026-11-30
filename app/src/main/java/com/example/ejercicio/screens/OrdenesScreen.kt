@@ -254,6 +254,7 @@ private fun TarjetaOrden(orden: OrdenTrabajo, onClick: () -> Unit) {
         targetValue = when (orden.estado) {
             "Pendiente" -> Color(0xFFB7791F)
             "En proceso" -> Color(0xFF1976D2)
+            "No realizada" -> Color(0xFFB3261E)
             else -> Color(0xFF228B55)
         },
         label = "colorEstado"

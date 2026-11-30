@@ -31,6 +31,7 @@ import com.example.ejercicio.model.HistorialPostergacionCancelacion
 import com.example.ejercicio.model.Rol
 
 import com.example.ejercicio.util.UbicacionUtils
+import com.example.ejercicio.model.Notificacion
 
 
 
@@ -288,6 +289,135 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
     fun cambiarEstado(orden: OrdenTrabajo, nuevoEstado: String) {
         viewModelScope.launch {
             dao.actualizar(orden.copy(estado = nuevoEstado))
+        }
+    }
+    // HU-29: registrar una visita no realizada
+    fun registrarVisitaNoRealizada(
+        idOrden: Long,
+        motivo: String,
+        comentario: String,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                check(SesionUsuario.rolActual == Rol.TECNICO) {
+                    "Solo un técnico puede registrar una visita no realizada"
+                }
+
+                val usuarioId = SesionUsuario.idActual
+                    ?: error("No hay una sesión activa")
+
+                val tecnico = tecnicoDao
+                    .obtenerPorUsuarioId(usuarioId)
+                    ?: error("No se encontró el técnico asociado")
+
+                val motivoLimpio = motivo.trim()
+                val comentarioLimpio = comentario.trim()
+
+                require(motivoLimpio in listOf(
+                    "Local cerrado",
+                    "Equipo inaccesible",
+                    "Clima adverso",
+                    "Otro"
+                )) {
+                    "Debes seleccionar un motivo válido"
+                }
+
+                require(comentarioLimpio.length <= 500) {
+                    "El comentario no puede superar los 500 caracteres"
+                }
+
+                database.withTransaction {
+
+                    val orden = dao.obtenerPorId(idOrden).first()
+                        ?: error("No se encontró la orden de trabajo")
+
+                    check(
+                        orden.tecnico.equals(
+                            tecnico.nombre,
+                            ignoreCase = true
+                        )
+                    ) {
+                        "Esta orden no está asignada a tu usuario"
+                    }
+
+                    check(
+                        orden.estado in listOf(
+                            "Asignada",
+                            "Aceptada",
+                            "En proceso"
+                        )
+                    ) {
+                        "La orden no permite registrar una visita no realizada"
+                    }
+
+                    val jefaturas = database.usuarioDao()
+                        .obtenerTodos()
+                        .first()
+                        .filter {
+                            it.rol == Rol.JEFE && it.activo
+                        }
+
+                    check(jefaturas.isNotEmpty()) {
+                        "No existe una jefatura activa para informar"
+                    }
+
+                    val fecha = System.currentTimeMillis()
+
+                    val filasActualizadas =
+                        dao.registrarVisitaNoRealizada(
+                            ordenId = idOrden,
+                            tecnico = tecnico.nombre,
+                            motivo = motivoLimpio,
+                            comentario = comentarioLimpio.ifBlank {
+                                null
+                            },
+                            fecha = fecha,
+                            registradoPor = tecnico.nombre
+                        )
+
+                    check(filasActualizadas == 1) {
+                        "No se pudo registrar la visita no realizada"
+                    }
+
+                    val codigoOrden = "OT-%03d".format(idOrden)
+
+                    val mensajeNotificacion = buildString {
+                        append("El técnico ${tecnico.nombre} ")
+                        append("informó que no pudo realizar ")
+                        append("la visita de la orden $codigoOrden.")
+                        append("\nMotivo: $motivoLimpio.")
+
+                        if (comentarioLimpio.isNotBlank()) {
+                            append("\nComentario: $comentarioLimpio")
+                        }
+
+                        append("\nSe requiere revisar y reprogramar la orden.")
+                    }
+
+                    jefaturas.forEach { jefe ->
+                        database.notificacionDao().insertar(
+                            Notificacion(
+                                usuarioId = jefe.id,
+                                ordenId = idOrden,
+                                titulo = "Visita no realizada",
+                                mensaje = mensajeNotificacion
+                            )
+                        )
+                    }
+                }
+
+                onExito()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(
+                    e.message
+                        ?: "Error al registrar la visita no realizada"
+                )
+            }
         }
     }
 
@@ -831,8 +961,34 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 database.withTransaction {
+
+                    // HU-29: validar permisos de jefatura
+                    check(SesionUsuario.rolActual == Rol.JEFE) {
+                        "Solo jefatura puede reprogramar una orden"
+                    }
+
                     val orden = dao.obtenerPorId(idOrden).first()
                         ?: error("No se encontró la orden de trabajo")
+
+                    check(
+                        orden.estado in listOf(
+                            "Creada",
+                            "Asignada",
+                            "No realizada"
+                        )
+                    ) {
+                        "Esta orden no permite reprogramación"
+                    }
+
+                    // HU-29: exigir una nueva fecha para visitas no realizadas
+                    if (orden.estado == "No realizada") {
+                        require(
+                            nuevaFecha != null &&
+                                    nuevaFecha != orden.fechaProgramada
+                        ) {
+                            "Debes seleccionar una nueva fecha para reprogramar la visita"
+                        }
+                    }
 
                     require(nuevaPrioridad in listOf(
                         "Alta", "Media", "Baja"

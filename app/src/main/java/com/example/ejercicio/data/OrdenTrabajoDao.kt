@@ -10,6 +10,27 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface OrdenTrabajoDao {
+    // HU-29: registrar una visita no realizada
+    @Query("""
+    UPDATE ordenes_trabajo
+    SET estado = 'No realizada',
+        motivoNoRealizada = :motivo,
+        comentarioNoRealizada = :comentario,
+        fechaNoRealizada = :fecha,
+        registradoNoRealizadaPor = :registradoPor
+    WHERE id = :ordenId
+        AND tecnico = :tecnico COLLATE NOCASE
+        AND estado IN ('Asignada', 'Aceptada', 'En proceso')
+        AND fechaCheckOut IS NULL
+""")
+    suspend fun registrarVisitaNoRealizada(
+        ordenId: Long,
+        tecnico: String,
+        motivo: String,
+        comentario: String?,
+        fecha: Long,
+        registradoPor: String
+    ): Int
     // HU-28: registrar check-in
     @Query("""
         UPDATE ordenes_trabajo
@@ -145,13 +166,62 @@ interface OrdenTrabajoDao {
         tecnicoNuevo: String
     ): Int
 
-    // HU-18: actualizar prioridad y fecha programada
+    // HU-18 y HU-29: actualizar planificación y reactivar visita
     @Query("""
-        UPDATE ordenes_trabajo
-        SET prioridad = :nuevaPrioridad,
-            fechaProgramada = :nuevaFecha
-        WHERE id = :ordenId
-    """)
+    UPDATE ordenes_trabajo
+    SET prioridad = :nuevaPrioridad,
+        fechaProgramada = :nuevaFecha,
+
+        fechaCheckIn = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE fechaCheckIn
+        END,
+
+        latitudCheckIn = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE latitudCheckIn
+        END,
+
+        longitudCheckIn = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE longitudCheckIn
+        END,
+
+        fechaCheckOut = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE fechaCheckOut
+        END,
+
+        latitudCheckOut = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE latitudCheckOut
+        END,
+
+        longitudCheckOut = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE longitudCheckOut
+        END,
+
+        duracionAtencionMs = CASE
+            WHEN estado = 'No realizada' THEN NULL
+            ELSE duracionAtencionMs
+        END,
+
+        estado = CASE
+            WHEN estado = 'No realizada' THEN 'Asignada'
+            ELSE estado
+        END
+
+    WHERE id = :ordenId
+        AND estado IN ('Creada', 'Asignada', 'No realizada')
+        AND (
+            estado != 'No realizada'
+            OR (
+                :nuevaFecha IS NOT NULL
+                AND :nuevaFecha IS NOT fechaProgramada
+            )
+        )
+""")
     suspend fun actualizarPlanificacion(
         ordenId: Long,
         nuevaPrioridad: String,

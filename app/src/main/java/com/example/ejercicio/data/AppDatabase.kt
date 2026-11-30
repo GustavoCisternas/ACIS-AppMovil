@@ -47,7 +47,7 @@ import com.example.ejercicio.model.Notificacion
         Notificacion::class
 
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 
@@ -446,6 +446,28 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        // HU-29: registro de visita no realizada
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN motivoNoRealizada TEXT"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN comentarioNoRealizada TEXT"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN fechaNoRealizada INTEGER"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE ordenes_trabajo ADD COLUMN registradoNoRealizadaPor TEXT"
+                )
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -468,7 +490,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_11_12,
                         MIGRATION_12_13,
                         MIGRATION_13_14,
-                        MIGRATION_14_15
+                        MIGRATION_14_15,
+                        MIGRATION_15_16
                     )
                     .build()
 

@@ -46,6 +46,33 @@ fun DetalleOrdenScreen(
     val id = idOrden.toLongOrNull() ?: -1L
     val orden by remember(id) { viewModel.obtenerOrden(id) }.collectAsState(initial = null)
     var mensaje by remember { mutableStateOf("") }
+    // HU-29: registro de visita no realizada
+    var mostrarVisitaNoRealizada by remember(id) {
+        mutableStateOf(false)
+    }
+
+    var motivoNoRealizada by remember(id) {
+        mutableStateOf("")
+    }
+
+    var comentarioNoRealizada by remember(id) {
+        mutableStateOf("")
+    }
+
+    var errorNoRealizada by remember(id) {
+        mutableStateOf<String?>(null)
+    }
+
+    var procesandoNoRealizada by remember(id) {
+        mutableStateOf(false)
+    }
+
+    val motivosNoRealizada = listOf(
+        "Local cerrado",
+        "Equipo inaccesible",
+        "Clima adverso",
+        "Otro"
+    )
     // HU-28: control de entrada y salida
     val solicitarPermisoUbicacion = rememberPermisoUbicacion()
 
@@ -89,6 +116,7 @@ fun DetalleOrdenScreen(
         targetValue = when (estado) {
             "Pendiente" -> Color(0xFFB7791F)
             "En proceso" -> Color(0xFF1976D2)
+            "No realizada" -> Color(0xFFB3261E)
             else -> Color(0xFF228B55)
         },
         label = "colorEstado"
@@ -455,6 +483,87 @@ fun DetalleOrdenScreen(
 
 
                 // Aparece solo cuando la OT ya tiene diagnóstico
+                // HU-29: visualizar visita no realizada
+                if (
+                    estado == "No realizada" &&
+                    actual.motivoNoRealizada != null
+                ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Visita no realizada",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB3261E),
+                                fontSize = 16.sp
+                            )
+
+                            Text(
+                                text = "Motivo",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = actual.motivoNoRealizada.orEmpty()
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Comentario",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = actual.comentarioNoRealizada
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: "Sin comentario"
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Fecha del registro",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = actual.fechaNoRealizada?.let {
+                                    SimpleDateFormat(
+                                        "dd/MM/yyyy HH:mm:ss",
+                                        Locale.getDefault()
+                                    ).format(Date(it))
+                                } ?: "No disponible"
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Registrado por",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = actual.registradoNoRealizadaPor
+                                    ?: "No disponible"
+                            )
+
+                            Text(
+                                text = "Pendiente de reprogramación por jefatura.",
+                                color = Color.Gray,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
 
                 // HU-27: visualizar intervención registrada
                 AnimatedVisibility(
@@ -563,7 +672,11 @@ fun DetalleOrdenScreen(
                 // HU-18: priorizar y reprogramar una orden de trabajo
                 AnimatedVisibility(
                     visible = SesionUsuario.rolActual == Rol.JEFE &&
-                            estado in listOf("Creada", "Asignada")
+                            estado in listOf(
+                        "Creada",
+                        "Asignada",
+                        "No realizada"
+                    )
                 ) {
                     Button(
                         onClick = {
@@ -769,6 +882,144 @@ fun DetalleOrdenScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = AzulDetalle)
                     ) {
                         Text("Iniciar trabajo")
+                    }
+                }
+                // HU-29: registrar visita no realizada
+                if (
+                    SesionUsuario.rolActual == Rol.TECNICO &&
+                    estado in listOf("Asignada", "Aceptada", "En proceso") &&
+                    actual.fechaCheckOut == null
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            motivoNoRealizada = ""
+                            comentarioNoRealizada = ""
+                            errorNoRealizada = null
+                            mostrarVisitaNoRealizada = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !procesandoNoRealizada,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFFB3261E)
+                        )
+                    ) {
+                        Text("Registrar visita no realizada")
+                    }
+
+                    if (mostrarVisitaNoRealizada) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                if (!procesandoNoRealizada) {
+                                    mostrarVisitaNoRealizada = false
+                                }
+                            },
+                            title = {
+                                Text("Registrar visita no realizada")
+                            },
+                            text = {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(max = 400.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    Text(
+                                        "Selecciona el motivo por el cual no pudiste realizar la visita."
+                                    )
+
+                                    motivosNoRealizada.forEach { motivo ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RadioButton(
+                                                selected = motivoNoRealizada == motivo,
+                                                onClick = {
+                                                    motivoNoRealizada = motivo
+                                                    errorNoRealizada = null
+                                                },
+                                                enabled = !procesandoNoRealizada
+                                            )
+
+                                            Text(motivo)
+                                        }
+                                    }
+
+                                    OutlinedTextField(
+                                        value = comentarioNoRealizada,
+                                        onValueChange = {
+                                            comentarioNoRealizada = it
+                                        },
+                                        label = {
+                                            Text("Comentario opcional")
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 3,
+                                        maxLines = 5,
+                                        enabled = !procesandoNoRealizada
+                                    )
+
+                                    Text(
+                                        text = "La jefatura será informada para reprogramar la orden.",
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
+
+                                    errorNoRealizada?.let {
+                                        Text(
+                                            text = it,
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = !procesandoNoRealizada,
+                                    onClick = {
+                                        if (motivoNoRealizada.isBlank()) {
+                                            errorNoRealizada =
+                                                "Debes seleccionar un motivo"
+                                        } else {
+                                            procesandoNoRealizada = true
+                                            errorNoRealizada = null
+
+                                            viewModel.registrarVisitaNoRealizada(
+                                                idOrden = actual.id,
+                                                motivo = motivoNoRealizada,
+                                                comentario = comentarioNoRealizada,
+                                                onExito = {
+                                                    procesandoNoRealizada = false
+                                                    mostrarVisitaNoRealizada = false
+                                                    mensaje = "Visita no realizada registrada correctamente"
+                                                },
+                                                onError = {
+                                                    procesandoNoRealizada = false
+                                                    errorNoRealizada = it
+                                                }
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        if (procesandoNoRealizada)
+                                            "Registrando..."
+                                        else
+                                            "Confirmar registro"
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    enabled = !procesandoNoRealizada,
+                                    onClick = {
+                                        mostrarVisitaNoRealizada = false
+                                    }
+                                ) {
+                                    Text("Cancelar")
+                                }
+                            }
+                        )
                     }
                 }
 
