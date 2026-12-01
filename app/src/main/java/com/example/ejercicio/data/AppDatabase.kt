@@ -27,6 +27,9 @@ import com.example.ejercicio.model.HistorialPostergacionCancelacion
 
 import com.example.ejercicio.model.Notificacion
 
+import com.example.ejercicio.util.ClaveBaseDatos
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+
 
 
 
@@ -47,7 +50,7 @@ import com.example.ejercicio.model.Notificacion
         Notificacion::class
 
     ],
-    version = 16,
+    version = 17,
     exportSchema = false
 )
 
@@ -469,13 +472,63 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Versión 16 -> 17: fecha de cierre de la OT (HU-12 y HU-13)
+        private val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                // Solo agrega la columna si todavía no existe
+                var existe = false
+                db.query("PRAGMA table_info(ordenes_trabajo)").use { cursor ->
+                    val indiceNombre = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(indiceNombre) == "fechaCierre") {
+                            existe = true
+                        }
+                    }
+                }
+
+                if (!existe) {
+                    db.execSQL(
+                        "ALTER TABLE ordenes_trabajo ADD COLUMN fechaCierre INTEGER"
+                    )
+                }
+
+                // Las OT ya completadas usan su check-out (o su creación) como fecha de cierre
+                db.execSQL(
+                    """
+                    UPDATE ordenes_trabajo
+                    SET fechaCierre = COALESCE(fechaCheckOut, fechaCreacion)
+                    WHERE estado = 'Completada' AND fechaCierre IS NULL
+                    """
+                )
+            }
+        }
+
+          // HU-8: si queda una base antigua sin cifrar, se borra (SQLCipher no puede abrirla)
+          private fun eliminarBaseSinCifrar(context: Context) {
+            val archivo = context.getDatabasePath("acis_database")
+            if (!archivo.exists()) return
+            val cabecera = ByteArray(15)
+            archivo.inputStream().use { it.read(cabecera) }
+            if (String(cabecera, Charsets.US_ASCII) == "SQLite format 3") {
+                context.deleteDatabase("acis_database")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
+                System.loadLibrary("sqlcipher")
+                eliminarBaseSinCifrar(context.applicationContext)
+                val factory = SupportOpenHelperFactory(
+                    ClaveBaseDatos.obtener(context.applicationContext)
+                )
+
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "acis_database"
                 )
+                    .openHelperFactory(factory)
                     .addMigrations(
                         MIGRATION_1_2,
                         MIGRATION_2_3,
@@ -491,7 +544,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
-                        MIGRATION_15_16
+                        MIGRATION_15_16,
+                        MIGRATION_16_17
                     )
                     .build()
 

@@ -67,4 +67,5 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     // HU-23: OpenStreetMap con MapLibre
     implementation(libs.maplibre.android)
+    implementation("net.zetetic:sqlcipher-android:4.6.1@aar")
 }
