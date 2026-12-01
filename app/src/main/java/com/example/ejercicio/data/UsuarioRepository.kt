@@ -7,6 +7,13 @@ import com.example.ejercicio.util.ValidadorUsuario
 import kotlinx.coroutines.flow.Flow
 import com.example.ejercicio.model.Tecnico
 
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
 sealed class ResultadoUsuario {
     data class Exito(val usuario: Usuario) : ResultadoUsuario()
     data class Error(val mensaje: String) : ResultadoUsuario()
@@ -33,17 +40,66 @@ class UsuarioRepository(
         )
     }
 
-    // HU-1: el mensaje de error no dice cuál de los datos falló
-    suspend fun iniciarSesion(nombreUsuario: String, clave: String): ResultadoUsuario {
-        val usuario = dao.buscarPorNombre(nombreUsuario.trim().lowercase())
-        val valido = usuario != null && usuario.activo &&
-                Seguridad.coincide(clave, usuario.sal, usuario.claveHash)
+    // HU-1: ahora valida con Supabase Auth (el "nombreUsuario" recibido es el correo)
+    suspend fun iniciarSesion(correo: String, clave: String): ResultadoUsuario {
+        val auth = SupabaseProvider.client.auth
+        return try {
+            auth.signInWith(Email) {
+                email = correo.trim().lowercase()
+                password = clave
+            }
+            val uid = auth.currentUserOrNull()?.id
+                ?: return ResultadoUsuario.Error("Usuario o contraseña incorrectos")
 
-        return if (valido && usuario != null) ResultadoUsuario.Exito(usuario)
-        else ResultadoUsuario.Error("Usuario o contraseña incorrectos")
+            val perfil = SupabaseProvider.client.from("perfiles")
+                .select { filter { eq("id", uid) } }
+                .decodeSingle<PerfilRemoto>()
+
+            if (!perfil.activo) {
+                auth.signOut()
+                return ResultadoUsuario.Error("Usuario o contraseña incorrectos")
+            }
+            ResultadoUsuario.Exito(copiaLocal(perfil))
+        } catch (e: RestException) {
+            ResultadoUsuario.Error("Usuario o contraseña incorrectos")
+        } catch (e: Exception) {
+            ResultadoUsuario.Error("No se pudo conectar. Revisa tu internet.")
+        }
     }
 
-    // HU-64 (registro) y HU-4 (el administrador crea usuarios)
+    // Guarda/actualiza el usuario en Room para que el resto de la app siga igual
+    private suspend fun copiaLocal(p: PerfilRemoto): Usuario {
+        val existente = dao.buscarPorNombre(p.nombreUsuario) ?: dao.buscarPorCorreo(p.correo)
+        val usuario = if (existente == null) {
+            val nuevo = Usuario(
+                nombreUsuario = p.nombreUsuario,
+                nombreCompleto = p.nombreCompleto,
+                correo = p.correo,
+                claveHash = "",   // la contraseña ya no se guarda en el celular
+                sal = "",
+                rol = p.rol,
+                activo = p.activo,
+                fechaConsentimiento = p.fechaConsentimiento
+            )
+            nuevo.copy(id = dao.insertar(nuevo))
+        } else {
+            existente.copy(
+                nombreUsuario = p.nombreUsuario,
+                nombreCompleto = p.nombreCompleto,
+                correo = p.correo,
+                rol = p.rol,
+                activo = p.activo,
+                fechaConsentimiento = existente.fechaConsentimiento ?: p.fechaConsentimiento
+            ).also { dao.actualizar(it) }
+        }
+
+        if (usuario.rol == Rol.TECNICO && tecnicoDao.obtenerPorUsuarioId(usuario.id) == null) {
+            tecnicoDao.insertarTecnico(Tecnico(nombre = usuario.nombreCompleto, usuarioId = usuario.id))
+        }
+        return usuario
+    }
+
+    // HU-64: registro en Supabase Auth (el trigger crea el perfil)
     suspend fun registrar(
         nombreUsuario: String,
         nombreCompleto: String,
@@ -51,7 +107,6 @@ class UsuarioRepository(
         clave: String,
         rol: String
     ): ResultadoUsuario {
-
         val error = ValidadorUsuario.validarNombreUsuario(nombreUsuario)
             ?: ValidadorUsuario.validarNombreCompleto(nombreCompleto)
             ?: ValidadorUsuario.validarCorreo(correo)
@@ -61,37 +116,32 @@ class UsuarioRepository(
 
         val usuarioLimpio = nombreUsuario.trim().lowercase()
         val correoLimpio = correo.trim().lowercase()
+        val auth = SupabaseProvider.client.auth
 
-        if (dao.buscarPorNombre(usuarioLimpio) != null)
-            return ResultadoUsuario.Error("Ese nombre de usuario ya existe")
-        if (dao.buscarPorCorreo(correoLimpio) != null)
-            return ResultadoUsuario.Error("Ese correo ya está registrado")
-
-        val sal = Seguridad.generarSal()
-        val nuevo = Usuario(
-            nombreUsuario = usuarioLimpio,
-            nombreCompleto = nombreCompleto.trim(),
-            correo = correoLimpio,
-            claveHash = Seguridad.hash(clave, sal),
-            sal = sal,
-            rol = rol
-        )
-        val id = dao.insertar(nuevo)
-
-        if (rol == Rol.TECNICO) {
-            val tecnicoExistente = tecnicoDao.obtenerPorUsuarioId(id)
-
-            if (tecnicoExistente == null) {
-                tecnicoDao.insertarTecnico(
-                    Tecnico(
-                        nombre = nuevo.nombreCompleto,
-                        usuarioId = id
-                    )
-                )
+        return try {
+            auth.signUpWith(Email) {
+                email = correoLimpio
+                password = clave
+                data = buildJsonObject {
+                    put("nombre_usuario", usuarioLimpio)
+                    put("nombre_completo", nombreCompleto.trim())
+                    put("rol", rol)
+                }
             }
+            auth.signOut()   // igual que hoy: después del registro, la persona inicia sesión
+            ResultadoUsuario.Exito(
+                Usuario(
+                    nombreUsuario = usuarioLimpio,
+                    nombreCompleto = nombreCompleto.trim(),
+                    correo = correoLimpio,
+                    claveHash = "", sal = "", rol = rol
+                )
+            )
+        } catch (e: RestException) {
+            ResultadoUsuario.Error("No se pudo crear la cuenta. El usuario o el correo ya existen.")
+        } catch (e: Exception) {
+            ResultadoUsuario.Error("No se pudo conectar. Revisa tu internet.")
         }
-
-        return ResultadoUsuario.Exito(nuevo.copy(id = id))
     }
 
     // HU-63: recuperar contraseña verificando usuario y correo

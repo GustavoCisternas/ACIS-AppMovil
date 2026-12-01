@@ -86,7 +86,7 @@ fun LoginScreen(navController: NavHostController) {
         OutlinedTextField(
             value = login.usuario,
             onValueChange = authViewModel::onLoginUsuarioChange,
-            label = { Text("Usuario") },
+            label = { Text("Correo") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
