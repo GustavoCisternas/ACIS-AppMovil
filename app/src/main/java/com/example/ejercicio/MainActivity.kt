@@ -56,14 +56,34 @@ import com.example.ejercicio.screens.ConsentimientoScreen
 import com.example.ejercicio.viewmodel.AuthViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.lifecycleScope
+import com.example.ejercicio.data.OrdenRemota
+import com.example.ejercicio.data.OrdenesRemotasRepository
 
 import com.example.ejercicio.screens.NotificacionesScreen
 import com.example.ejercicio.screens.RutaSugeridaScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            try {
+                val repo = com.example.ejercicio.data.OrdenesRemotasRepository()
+                repo.crear(
+                    com.example.ejercicio.data.OrdenRemota(
+                        cliente = "Prueba", direccion = "Calle 1", tipo = "Preventivo",
+                        prioridad = "Alta", tecnico = "tecnico1",
+                        descripcion = "Test Supabase",
+                        fechaCreacion = System.currentTimeMillis()
+                    )
+                )
+                android.util.Log.d("SUPABASE", "OK: ${repo.listar()}")
+            } catch (e: Exception) {
+                android.util.Log.e("SUPABASE", "Error", e)
+            }
+        }
         setContent {
             //FigurasBox()
             //EjercicioDos()
@@ -80,6 +100,23 @@ class MainActivity : ComponentActivity() {
             // LaunchedEffect(Unit) {
 //     RetencionDatos.purgar(applicationContext)
 // }
+
+            LaunchedEffect(Unit) {
+                try {
+                    val repo = OrdenesRemotasRepository()
+                    repo.crear(
+                        OrdenRemota(
+                            cliente = "Prueba", direccion = "Calle 1", tipo = "Preventivo",
+                            prioridad = "Alta", tecnico = "tecnico1",
+                            descripcion = "Test Supabase",
+                            fechaCreacion = System.currentTimeMillis()
+                        )
+                    )
+                    android.util.Log.d("SUPABASE", "Ordenes: ${repo.listar()}")
+                } catch (e: Exception) {
+                    android.util.Log.e("SUPABASE", "Error", e)
+                }
+            }
 
             LaunchedEffect(Unit) {
                 while (true) {
