@@ -671,11 +671,20 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                         dao.obtenerPorId(idOrden).first()
                             ?: error("No se encontró la orden")
 
+                    // HU-13: se cierra la OT y se actualiza el equipo en la misma transacción
+                    val ahora = System.currentTimeMillis()
+
                     dao.actualizar(
                         ordenActualizada.copy(
-                            estado = "Completada"
+                            estado = "Completada",
+                            fechaCierre = ahora
                         )
                     )
+
+                    ordenActualizada.equipoId?.let { equipoId ->
+                        database.equipoDao()
+                            .actualizarUltimaMantencion(equipoId, ahora)
+                    }
                 }
 
                 onExito()
@@ -719,6 +728,10 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             onExito()
         }
     }
+
+    // HU-12: mantenciones anteriores del equipo de esta OT
+    fun historialEquipo(equipoId: Long, ordenId: Long): Flow<List<OrdenTrabajo>> =
+        dao.obtenerHistorialEquipo(equipoId, ordenId)
 
     // Guarda la ruta de la fotografía en la orden de trabajo
     fun guardarFotoOrden(

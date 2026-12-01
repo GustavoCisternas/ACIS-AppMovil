@@ -58,6 +58,15 @@ interface EquipoDao {
 
     @Insert
     suspend fun insertar(equipo: Equipo): Long
+
+    // HU-13: la última mantención solo avanza, nunca retrocede
+    @Query("""
+        UPDATE equipos
+        SET ultimaMantencion = :fecha
+        WHERE id = :equipoId
+          AND (ultimaMantencion IS NULL OR ultimaMantencion < :fecha)
+    """)
+    suspend fun actualizarUltimaMantencion(equipoId: Long, fecha: Long): Int
 }
 
 @Dao

@@ -241,5 +241,15 @@ interface OrdenTrabajoDao {
         nuevoEstado: String
     ): Int
 
+    // HU-12: mantenciones anteriores de un equipo (OT cerradas), la más reciente primero
+    @Query("""
+        SELECT * FROM ordenes_trabajo
+        WHERE equipoId = :equipoId
+          AND id != :ordenId
+          AND estado = 'Completada'
+        ORDER BY COALESCE(fechaCierre, fechaCheckOut, fechaCreacion) DESC
+    """)
+    fun obtenerHistorialEquipo(equipoId: Long, ordenId: Long): Flow<List<OrdenTrabajo>>
+
 
 }

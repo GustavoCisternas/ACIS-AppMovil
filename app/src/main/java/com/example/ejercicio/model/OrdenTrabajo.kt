@@ -47,9 +47,13 @@ data class OrdenTrabajo(
 
     // HU-28: duracion de la atencion
     val duracionAtencionMs: Long? = null,
+
     // HU-29: registro de visita no realizada
     val motivoNoRealizada: String? = null,
     val comentarioNoRealizada: String? = null,
     val fechaNoRealizada: Long? = null,
-    val registradoNoRealizadaPor: String? = null
+    val registradoNoRealizadaPor: String? = null,
+
+    // HU-12 y HU-13: cuándo se cerró la OT (null = aún abierta)
+    val fechaCierre: Long? = null
 )

@@ -33,6 +33,8 @@ import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.rememberPermisoUbicacion
 import com.example.ejercicio.model.OrdenTrabajo
 
+import com.example.ejercicio.util.Fechas
+
 
 private val AzulDetalle = Color(0xFF163C64)
 
@@ -107,6 +109,12 @@ fun DetalleOrdenScreen(
     }
 
     val equipos by flujoEquipos.collectAsState(initial = emptyList())
+
+    // HU-12: mantenciones anteriores del equipo
+    val historialEquipo by remember(actual?.equipoId, id) {
+        actual?.equipoId?.let { viewModel.historialEquipo(it, id) }
+            ?: flowOf(emptyList<OrdenTrabajo>())
+    }.collectAsState(initial = emptyList<OrdenTrabajo>())
 
     val equipoSeleccionado = equipos.firstOrNull {
         it.id == actual?.equipoId
@@ -476,6 +484,47 @@ fun DetalleOrdenScreen(
                                     color = MaterialTheme.colorScheme.error,
                                     fontSize = 13.sp
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // HU-12: historial de mantenciones del equipo
+                if (actual.equipoId != null && SesionUsuario.rolActual != Rol.CLIENTE) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Mantenciones anteriores del equipo",
+                                fontWeight = FontWeight.Bold,
+                                color = AzulDetalle,
+                                fontSize = 18.sp
+                            )
+                            if (historialEquipo.isEmpty()) {
+                                Text(
+                                    text = "Este equipo no tiene mantenciones anteriores registradas.",
+                                    color = Color.Gray
+                                )
+                            } else {
+                                historialEquipo.forEach { anterior ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "${Fechas.formatear(anterior.fechaCierre ?: anterior.fechaCheckOut ?: anterior.fechaCreacion)} · ${anterior.tipo}",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = anterior.diagnostico.ifBlank { "Sin diagnóstico registrado" },
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                }
                             }
                         }
                     }
