@@ -110,11 +110,13 @@ fun LoginScreen(navController: NavHostController) {
         Button(
 
             onClick = {
-                authViewModel.iniciarSesion {
+                authViewModel.iniciarSesion { requiereConsentimiento ->
                     SesionInactividad.cerradaPorInactividad = false
                     SesionInactividad.registrarActividad()
 
-                    navController.navigate("home") {
+                    navController.navigate(
+                        if (requiereConsentimiento) "consentimiento" else "home"
+                    ) {
                         popUpTo("login") {
                             inclusive = true
                         }

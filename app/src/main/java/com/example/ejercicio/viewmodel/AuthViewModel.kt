@@ -102,7 +102,7 @@ class AuthViewModel(
         _login.update { it.copy(clave = valor, error = null, mensaje = null) }
     }
 
-    fun iniciarSesion(onExito: () -> Unit) {
+    fun iniciarSesion(onExito: (requiereConsentimiento: Boolean) -> Unit) {
         val actual = _login.value
         if (actual.cargando) return
 
@@ -117,7 +117,11 @@ class AuthViewModel(
                         id = r.usuario.id
                     )
                     _login.value = LoginUi()
-                    onExito()
+
+                    // HU-5: el técnico debe aceptar el tratamiento de datos la primera vez
+                    val requiere = r.usuario.rol == Rol.TECNICO &&
+                            r.usuario.fechaConsentimiento == null
+                    onExito(requiere)
                 }
                 is ResultadoUsuario.Error -> {
                     _login.update { it.copy(cargando = false, error = r.mensaje) }
