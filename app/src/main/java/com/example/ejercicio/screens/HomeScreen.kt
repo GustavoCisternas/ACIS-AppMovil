@@ -29,6 +29,8 @@ import androidx.compose.runtime.produceState
 import com.example.ejercicio.data.AppDatabase
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import com.example.ejercicio.data.SincronizacionRemota
+import androidx.compose.runtime.LaunchedEffect
 
 
 
@@ -44,6 +46,16 @@ fun HomeScreen(navController: NavHostController) {
 
     // HU-20: contador de notificaciones del usuario conectado
     val usuarioId = SesionUsuario.idActual
+
+    // Al entrar al Home: sube lo pendiente y baja lo nuevo desde Supabase
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(usuarioId) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            SincronizacionRemota.descargarTodo(
+                AppDatabase.getDatabase(contexto.applicationContext)
+            )
+        }
+    }
 
     val noLeidas by produceState(
         initialValue = 0,

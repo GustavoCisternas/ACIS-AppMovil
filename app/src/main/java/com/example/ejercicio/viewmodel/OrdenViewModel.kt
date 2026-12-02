@@ -305,6 +305,10 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Sube a Supabase el estado actual de una orden
+    private fun subirOrden(idOrden: Long) {
+        SincronizacionRemota.subirOrden(database, idOrden)
+    }
 
     // ---------- Detalle de una OT ----------
     fun obtenerOrden(id: Long): Flow<OrdenTrabajo?> = dao.obtenerPorId(id)
@@ -312,6 +316,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
     fun cambiarEstado(orden: OrdenTrabajo, nuevoEstado: String) {
         viewModelScope.launch {
             dao.actualizar(orden.copy(estado = nuevoEstado))
+            subirOrden(orden.id)
         }
     }
     // HU-29: registrar una visita no realizada

@@ -100,4 +100,79 @@ class OrdenesRemotasRepository {
 
     suspend fun crear(nueva: OrdenNuevaRemota): OrdenRemota =
         tabla.insert(nueva) { select() }.decodeSingle<OrdenRemota>()
+
+    // Sube el estado actual de una orden a Supabase
+    suspend fun actualizar(orden: OrdenTrabajo) {
+        tabla.update(orden.aActualizacionRemota()) {
+            filter { eq("id", orden.id) }
+        }
+    }
 }
+
+// Todo lo que se sube al actualizar una orden.
+// Sin valores por defecto a propósito: así los campos vacíos viajan como NULL
+// (necesario, por ejemplo, al reprogramar una visita "No realizada").
+@Serializable
+data class OrdenActualizacionRemota(
+    val cliente: String,
+    val direccion: String,
+    val tipo: String,
+    val prioridad: String,
+    val estado: String,
+    val tecnico: String,
+    val descripcion: String,
+    val diagnostico: String,
+    val latitud: Double?,
+    val longitud: Double?,
+    @SerialName("local_id") val localId: Long?,
+    @SerialName("equipo_id") val equipoId: Long?,
+    @SerialName("fecha_programada") val fechaProgramada: Long?,
+    @SerialName("asignado_por") val asignadoPor: String?,
+    @SerialName("fecha_asignacion") val fechaAsignacion: Long?,
+    val actividades: String,
+    val materiales: String,
+    @SerialName("fecha_check_in") val fechaCheckIn: Long?,
+    @SerialName("latitud_check_in") val latitudCheckIn: Double?,
+    @SerialName("longitud_check_in") val longitudCheckIn: Double?,
+    @SerialName("fecha_check_out") val fechaCheckOut: Long?,
+    @SerialName("latitud_check_out") val latitudCheckOut: Double?,
+    @SerialName("longitud_check_out") val longitudCheckOut: Double?,
+    @SerialName("duracion_atencion_ms") val duracionAtencionMs: Long?,
+    @SerialName("motivo_no_realizada") val motivoNoRealizada: String?,
+    @SerialName("comentario_no_realizada") val comentarioNoRealizada: String?,
+    @SerialName("fecha_no_realizada") val fechaNoRealizada: Long?,
+    @SerialName("registrado_no_realizada_por") val registradoNoRealizadaPor: String?,
+    @SerialName("fecha_cierre") val fechaCierre: Long?
+)
+
+fun OrdenTrabajo.aActualizacionRemota() = OrdenActualizacionRemota(
+    cliente = cliente,
+    direccion = direccion,
+    tipo = tipo,
+    prioridad = prioridad,
+    estado = estado,
+    tecnico = tecnico,
+    descripcion = descripcion,
+    diagnostico = diagnostico,
+    latitud = latitud,
+    longitud = longitud,
+    localId = localId,
+    equipoId = equipoId,
+    fechaProgramada = fechaProgramada,
+    asignadoPor = asignadoPor,
+    fechaAsignacion = fechaAsignacion,
+    actividades = actividades,
+    materiales = materiales,
+    fechaCheckIn = fechaCheckIn,
+    latitudCheckIn = latitudCheckIn,
+    longitudCheckIn = longitudCheckIn,
+    fechaCheckOut = fechaCheckOut,
+    latitudCheckOut = latitudCheckOut,
+    longitudCheckOut = longitudCheckOut,
+    duracionAtencionMs = duracionAtencionMs,
+    motivoNoRealizada = motivoNoRealizada,
+    comentarioNoRealizada = comentarioNoRealizada,
+    fechaNoRealizada = fechaNoRealizada,
+    registradoNoRealizadaPor = registradoNoRealizadaPor,
+    fechaCierre = fechaCierre
+)

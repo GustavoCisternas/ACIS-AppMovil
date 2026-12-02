@@ -4,6 +4,11 @@ import com.example.ejercicio.model.Cliente
 import com.example.ejercicio.model.Equipo
 import com.example.ejercicio.model.Local
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -110,20 +115,85 @@ class GestionRemotaRepository {
         equipos.insert(nuevo) { select() }.decodeSingle<EquipoRemoto>()
 }
 
-// Descarga desde Supabase lo que este celular todavía no tiene.
-// El orden importa: primero clientes, luego locales, luego equipos y órdenes.
+// Sincronización con Supabase.
+// Orden importante: primero se suben los cambios pendientes, y luego se baja
+// lo nuevo, saltándose las órdenes con cambios locales sin subir.
 object SincronizacionRemota {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     suspend fun descargarTodo(db: AppDatabase) {
+        // 1) Reintenta subir lo que quedó pendiente (por ejemplo, por falta de señal)
+        subirPendientes(db)
+
+        // 2) Baja lo que hay en Supabase
         try {
             val gestion = GestionRemotaRepository()
             gestion.listarClientes().forEach { db.clienteDao().insertarSiNoExiste(it.aLocal()) }
             gestion.listarLocales().forEach { db.localDao().insertarSiNoExiste(it.aLocal()) }
             gestion.listarEquipos().forEach { db.equipoDao().insertarSiNoExiste(it.aLocal()) }
-            OrdenesRemotasRepository().listar()
-                .forEach { db.ordenTrabajoDao().insertarSiNoExiste(it.aLocal()) }
+
+            val dao = db.ordenTrabajoDao()
+            OrdenesRemotasRepository().listar().forEach { remota ->
+                val local = remota.aLocal()
+
+                // No se pisa una orden con cambios locales sin subir
+                if (local.id in OrdenesPendientes.obtener()) return@forEach
+
+                val existente = dao.obtenerPorId(local.id).first()
+                if (existente == null) {
+                    dao.insertarSiNoExiste(local)
+                } else {
+                    // fotoUri es solo del celular: se conserva la local
+                    val actualizada = local.copy(fotoUri = existente.fotoUri)
+                    if (actualizada != existente) dao.actualizar(actualizada)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Sin conexión o sin permiso: la app sigue con lo que hay en el celular
             android.util.Log.e("ACIS_SYNC", "No se pudo descargar desde Supabase", e)
+        }
+    }
+
+    // Sube el estado actual de una orden. Se marca como pendiente ANTES de subir,
+    // y solo se quita de la lista cuando Supabase la recibió.
+    fun subirOrden(db: AppDatabase, idOrden: Long) {
+        OrdenesPendientes.agregar(idOrden)
+        scope.launch {
+            try {
+                val orden = db.ordenTrabajoDao().obtenerPorId(idOrden).first()
+                if (orden == null) {
+                    OrdenesPendientes.quitar(idOrden)
+                    return@launch
+                }
+                OrdenesRemotasRepository().actualizar(orden)
+                OrdenesPendientes.quitar(idOrden)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Queda en la lista de pendientes para reintentar
+                android.util.Log.e("ACIS_SYNC", "Orden $idOrden queda pendiente de subir", e)
+            }
+        }
+    }
+
+    // Reintenta subir todas las órdenes pendientes
+    suspend fun subirPendientes(db: AppDatabase) {
+        OrdenesPendientes.obtener().forEach { id ->
+            try {
+                val orden = db.ordenTrabajoDao().obtenerPorId(id).first()
+                if (orden == null) {
+                    OrdenesPendientes.quitar(id)
+                } else {
+                    OrdenesRemotasRepository().actualizar(orden)
+                    OrdenesPendientes.quitar(id)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("ACIS_SYNC", "Sigue pendiente la orden $id", e)
+            }
         }
     }
 }
