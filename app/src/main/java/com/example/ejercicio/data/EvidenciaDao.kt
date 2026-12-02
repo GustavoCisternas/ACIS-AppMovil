@@ -21,6 +21,9 @@ interface EvidenciaDao {
     """)
     fun obtenerPorOrden(idOrden: Long): Flow<List<Evidencia>>
 
+    @Query("SELECT * FROM evidencias WHERE id = :id LIMIT 1")
+    suspend fun buscarPorId(id: Long): Evidencia?
+
     // Eliminar una evidencia por su identificador
     @Query("DELETE FROM evidencias WHERE id = :id")
     suspend fun eliminarPorId(id: Long)

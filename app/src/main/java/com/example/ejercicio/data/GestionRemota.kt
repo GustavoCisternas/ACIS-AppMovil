@@ -4,6 +4,7 @@ import com.example.ejercicio.model.Cliente
 import com.example.ejercicio.model.Equipo
 import com.example.ejercicio.model.Local
 import io.github.jan.supabase.postgrest.from
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -124,6 +125,7 @@ object SincronizacionRemota {
     suspend fun descargarTodo(db: AppDatabase) {
         // 1) Reintenta subir lo que quedó pendiente (por ejemplo, por falta de señal)
         subirPendientes(db)
+        subirEvidenciasPendientes(db)
 
         // 2) Baja lo que hay en Supabase
         try {
@@ -195,5 +197,40 @@ object SincronizacionRemota {
                 android.util.Log.e("ACIS_SYNC", "Sigue pendiente la orden $id", e)
             }
         }
+    }
+
+    // Sube una evidencia; si no hay conexión queda pendiente
+    fun subirEvidencia(db: AppDatabase, idLocal: Long) {
+        EvidenciasPendientes.agregar(idLocal)
+        scope.launch { intentarSubirEvidencia(db, idLocal) }
+    }
+
+    private suspend fun intentarSubirEvidencia(db: AppDatabase, idLocal: Long) {
+        try {
+            val evidencia = db.evidenciaDao().buscarPorId(idLocal)
+            val archivo = evidencia?.let { File(it.fotoUri) }
+
+            // Si ya no existe (por ejemplo, la foto se eliminó), no hay nada que subir
+            if (evidencia == null || evidencia.fotoUri.isBlank() || archivo?.exists() != true) {
+                EvidenciasPendientes.quitar(idLocal)
+                return
+            }
+
+            EvidenciasRemotasRepository().subir(
+                idOrden = evidencia.idOrden,
+                archivo = archivo,
+                observaciones = evidencia.observaciones,
+                fechaCreacion = evidencia.fechaCreacion
+            )
+            EvidenciasPendientes.quitar(idLocal)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("ACIS_SYNC", "Evidencia $idLocal queda pendiente", e)
+        }
+    }
+
+    suspend fun subirEvidenciasPendientes(db: AppDatabase) {
+        EvidenciasPendientes.obtener().forEach { intentarSubirEvidencia(db, it) }
     }
 }

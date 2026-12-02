@@ -39,7 +39,6 @@ import com.example.ejercicio.model.Notificacion
 import com.example.ejercicio.util.HoraConfiableUtils
 
 
-
 class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
 
@@ -107,8 +106,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
-
     fun onFechaProgramadaChange(fecha: Long?) {
         _formulario.update {
             it.copy(
@@ -125,10 +122,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
-
-
-
-
 
     fun limpiarSeleccionLocal() {
         _formulario.update {
@@ -149,8 +142,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
-
-
 
     fun onTecnicoChange(valor: String) {
         _formulario.update { it.copy(tecnico = valor) }
@@ -188,14 +179,12 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-
             val equipoValido = AppDatabase.getDatabase(
                 getApplication()
             ).equipoDao().contarEquipoEnLocal(
                 equipoId = equipoId,
                 localId = localId
             ) > 0
-
 
             if (!equipoValido) {
                 _errores.update {
@@ -263,7 +252,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-
             val remota = try {
                 OrdenesRemotasRepository().crear(
                     OrdenNuevaRemota(
@@ -298,7 +286,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
 
     }
 
-        // Descarga desde Supabase lo que este celular todavía no tiene
+    // Descarga desde Supabase lo que este celular todavía no tiene
     fun sincronizarOrdenes() {
         viewModelScope.launch {
             SincronizacionRemota.descargarTodo(database)
@@ -319,6 +307,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             subirOrden(orden.id)
         }
     }
+
     // HU-29: registrar una visita no realizada
     fun registrarVisitaNoRealizada(
         idOrden: Long,
@@ -436,6 +425,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -584,6 +574,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                             "Verifica el estado de la orden."
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -595,7 +586,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
 
     // HU-27: guardar diagnóstico, actividades y materiales
     fun guardarIntervencion(
@@ -631,6 +621,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     "No se pudo guardar la intervención"
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -714,6 +705,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -751,6 +743,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     diagnostico = _diagnostico.value.trim()
                 )
             )
+            subirOrden(orden.id)
             _diagnostico.value = ""
             onExito()
         }
@@ -784,7 +777,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Guardar una nueva evidencia con fotografía y observaciones
-
     fun guardarEvidencia(
         idOrden: Long,
         rutaFoto: String,
@@ -801,7 +793,8 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                evidenciaDao.insertar(
+                // 1) Siempre se guarda primero en el celular
+                val idLocal = evidenciaDao.insertar(
                     Evidencia(
                         idOrden = idOrden,
                         fotoUri = rutaFoto,
@@ -809,6 +802,8 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
 
+                // 2) Se sube a Supabase; sin conexión queda pendiente
+                SincronizacionRemota.subirEvidencia(database, idLocal)
                 onExito()
 
             } catch (e: Exception) {
@@ -886,8 +881,8 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     fechaAsignacion = System.currentTimeMillis()
                 )
 
-
                 if (filasActualizadas > 0) {
+                    subirOrden(idOrden)
 
                     // HU-20: notificar al técnico asignado
                     val usuarioTecnicoId = tecnico.usuarioId
@@ -925,7 +920,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
 
     // HU-17: reasignar una orden y guardar su historial
     fun reasignarOrden(
@@ -989,6 +983,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: Exception) {
@@ -1076,7 +1071,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
 
-
                     val filasActualizadas =
                         dao.actualizarPlanificacion(
                             ordenId = idOrden,
@@ -1104,6 +1098,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: Exception) {
@@ -1113,7 +1108,6 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
 
     // HU-19: postergar o cancelar una orden con motivo
     fun postergarOCancelarOrden(
@@ -1179,6 +1173,7 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
                         )
                 }
 
+                subirOrden(idOrden)
                 onExito()
 
             } catch (e: Exception) {
@@ -1196,7 +1191,5 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
         return database.historialPostergacionCancelacionDao()
             .obtenerPorOrden(idOrden)
     }
-
-
 
 }

@@ -14,6 +14,7 @@ object OrdenesPendientes {
             prefs = context.applicationContext
                 .getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
         }
+        EvidenciasPendientes.iniciar(context)
     }
 
     @Synchronized
