@@ -20,6 +20,9 @@ interface ClienteDao {
 
     @Insert
     suspend fun insertar(cliente: Cliente): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertarSiNoExiste(cliente: Cliente): Long
 }
 
 @Dao
@@ -32,6 +35,9 @@ interface LocalDao {
 
     @Insert
     suspend fun insertar(local: Local): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertarSiNoExiste(local: Local): Long
 }
 
 @Dao
@@ -58,6 +64,9 @@ interface EquipoDao {
 
     @Insert
     suspend fun insertar(equipo: Equipo): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertarSiNoExiste(equipo: Equipo): Long
 
     // HU-13: la última mantención solo avanza, nunca retrocede
     @Query("""

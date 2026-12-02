@@ -128,15 +128,18 @@ class UsuarioRepository(
                     put("rol", rol)
                 }
             }
-            auth.signOut()   // igual que hoy: después del registro, la persona inicia sesión
-            ResultadoUsuario.Exito(
-                Usuario(
+            auth.signOut()
+            val local = copiaLocal(
+                PerfilRemoto(
+                    id = "",
                     nombreUsuario = usuarioLimpio,
                     nombreCompleto = nombreCompleto.trim(),
                     correo = correoLimpio,
-                    claveHash = "", sal = "", rol = rol
+                    rol = rol
                 )
             )
+            ResultadoUsuario.Exito(local)
+
         } catch (e: RestException) {
             ResultadoUsuario.Error("No se pudo crear la cuenta. El usuario o el correo ya existen.")
         } catch (e: Exception) {

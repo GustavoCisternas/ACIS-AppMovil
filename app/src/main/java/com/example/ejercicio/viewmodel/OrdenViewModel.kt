@@ -21,6 +21,10 @@ import com.example.ejercicio.model.Evidencia
 import java.util.Calendar
 
 import androidx.room.withTransaction
+import com.example.ejercicio.data.OrdenNuevaRemota
+import com.example.ejercicio.data.OrdenesRemotasRepository
+import com.example.ejercicio.data.SincronizacionRemota
+import com.example.ejercicio.data.aLocal
 import com.example.ejercicio.model.HistorialReasignacion
 import com.example.ejercicio.util.SesionUsuario
 import com.example.ejercicio.util.Fechas
@@ -260,29 +264,47 @@ class OrdenViewModel(application: Application) : AndroidViewModel(application) {
             }
 
 
-            dao.insertar(
-
-
-                OrdenTrabajo(
-                    cliente = f.cliente.trim(),
-                    direccion = f.direccion.trim(),
-                    tipo = f.tipo,
-                    prioridad = f.prioridad,
-                    estado = "Creada",
-                    tecnico = f.tecnico.trim(),
-                    descripcion = f.descripcion.trim(),
-                    localId = f.localId,
-                    equipoId = f.equipoId,
-                    fechaProgramada = f.fechaProgramada
+            val remota = try {
+                OrdenesRemotasRepository().crear(
+                    OrdenNuevaRemota(
+                        cliente = f.cliente.trim(),
+                        direccion = f.direccion.trim(),
+                        tipo = f.tipo,
+                        prioridad = f.prioridad,
+                        estado = "Creada",
+                        tecnico = f.tecnico.trim(),
+                        descripcion = f.descripcion.trim(),
+                        fechaCreacion = System.currentTimeMillis(),
+                        localId = f.localId,
+                        equipoId = f.equipoId,
+                        fechaProgramada = f.fechaProgramada
+                    )
                 )
+            } catch (e: Exception) {
+                android.util.Log.e("ACIS_ORDEN", "No se pudo crear en Supabase", e)
+                _errores.update {
+                    it.copy(descripcion = "No se pudo guardar la orden en el servidor. Revisa tu conexión.")
+                }
+                _guardando.value = false
+                return@launch
+            }
 
-            )
+            dao.insertarOReemplazar(remota.aLocal())
             _formulario.value = FormularioOrden()
             _errores.value = ErroresOrden()
             _guardando.value = false
             onExito()
         }
+
     }
+
+        // Descarga desde Supabase lo que este celular todavía no tiene
+    fun sincronizarOrdenes() {
+        viewModelScope.launch {
+            SincronizacionRemota.descargarTodo(database)
+        }
+    }
+
 
     // ---------- Detalle de una OT ----------
     fun obtenerOrden(id: Long): Flow<OrdenTrabajo?> = dao.obtenerPorId(id)

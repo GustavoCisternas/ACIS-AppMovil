@@ -3,6 +3,7 @@ package com.example.ejercicio.data
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.ejercicio.model.OrdenTrabajo
@@ -126,6 +127,13 @@ interface OrdenTrabajoDao {
 
     @Insert
     suspend fun insertar(orden: OrdenTrabajo): Long
+
+    // Guarda la orden con el id que asignó Supabase
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarOReemplazar(orden: OrdenTrabajo)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertarSiNoExiste(orden: OrdenTrabajo): Long
 
     @Update
     suspend fun actualizar(orden: OrdenTrabajo)

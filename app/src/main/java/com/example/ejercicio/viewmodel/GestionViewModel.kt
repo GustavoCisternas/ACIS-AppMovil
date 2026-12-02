@@ -1,9 +1,17 @@
 package com.example.ejercicio.viewmodel
 
 import android.app.Application
+import android.util.Log
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ejercicio.data.AppDatabase
+import com.example.ejercicio.data.ClienteNuevoRemoto
+import com.example.ejercicio.data.EquipoNuevoRemoto
+import com.example.ejercicio.data.GestionRemotaRepository
+import com.example.ejercicio.data.LocalNuevoRemoto
+import com.example.ejercicio.data.SincronizacionRemota
+import com.example.ejercicio.data.aLocal
 import com.example.ejercicio.model.CatalogoInicial
 import com.example.ejercicio.model.CatalogoItem
 import com.example.ejercicio.model.Cliente
@@ -24,6 +32,7 @@ class GestionViewModel(application: Application) : AndroidViewModel(application)
     private val localDao = db.localDao()
     private val equipoDao = db.equipoDao()
     private val catalogoDao = db.catalogoDao()
+    private val remoto = GestionRemotaRepository()
 
     val clientes: StateFlow<List<Cliente>> = clienteDao.obtenerTodos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -31,6 +40,13 @@ class GestionViewModel(application: Application) : AndroidViewModel(application)
     init {
         // Opciones iniciales de los catálogos; si ya existen, se ignoran
         viewModelScope.launch { catalogoDao.insertarVarios(CatalogoInicial.items) }
+
+        // Trae desde Supabase los clientes, locales, equipos y órdenes que falten
+        viewModelScope.launch { SincronizacionRemota.descargarTodo(db) }
+    }
+
+    private fun avisarError(mensaje: String) {
+        Toast.makeText(getApplication(), mensaje, Toast.LENGTH_LONG).show()
     }
 
     // ---------- Consultas ----------
@@ -43,21 +59,40 @@ class GestionViewModel(application: Application) : AndroidViewModel(application)
     fun catalogoActivo(categoria: String): Flow<List<CatalogoItem>> =
         catalogoDao.obtenerActivos(categoria)
 
-    // ---------- Altas ----------
+    // ---------- Altas (primero en Supabase, luego en este celular con el mismo id) ----------
     fun agregarCliente(nombre: String) {
-        viewModelScope.launch { clienteDao.insertar(Cliente(nombre = nombre.trim())) }
+        viewModelScope.launch {
+            try {
+                val creado = remoto.crearCliente(
+                    ClienteNuevoRemoto(
+                        nombre = nombre.trim(),
+                        fechaCreacion = System.currentTimeMillis()
+                    )
+                )
+                clienteDao.insertarSiNoExiste(creado.aLocal())
+            } catch (e: Exception) {
+                Log.e("ACIS_GESTION", "No se pudo crear el cliente", e)
+                avisarError("No se pudo guardar el cliente. Revisa tu conexión.")
+            }
+        }
     }
 
     fun agregarLocal(clienteId: Long, nombre: String, direccion: String, administrador: String) {
         viewModelScope.launch {
-            localDao.insertar(
-                Local(
-                    clienteId = clienteId,
-                    nombre = nombre.trim(),
-                    direccion = direccion.trim(),
-                    administrador = administrador.trim()
+            try {
+                val creado = remoto.crearLocal(
+                    LocalNuevoRemoto(
+                        clienteId = clienteId,
+                        nombre = nombre.trim(),
+                        direccion = direccion.trim(),
+                        administrador = administrador.trim()
+                    )
                 )
-            )
+                localDao.insertarSiNoExiste(creado.aLocal())
+            } catch (e: Exception) {
+                Log.e("ACIS_GESTION", "No se pudo crear el local", e)
+                avisarError("No se pudo guardar el local. Revisa tu conexión.")
+            }
         }
     }
 
@@ -70,16 +105,22 @@ class GestionViewModel(application: Application) : AndroidViewModel(application)
         ultimaMantencion: Long?
     ) {
         viewModelScope.launch {
-            equipoDao.insertar(
-                Equipo(
-                    localId = localId,
-                    tipo = tipo,
-                    marca = marca.trim(),
-                    modelo = modelo.trim(),
-                    ubicacion = ubicacion,
-                    ultimaMantencion = ultimaMantencion
+            try {
+                val creado = remoto.crearEquipo(
+                    EquipoNuevoRemoto(
+                        localId = localId,
+                        tipo = tipo,
+                        marca = marca.trim(),
+                        modelo = modelo.trim(),
+                        ubicacion = ubicacion,
+                        ultimaMantencion = ultimaMantencion
+                    )
                 )
-            )
+                equipoDao.insertarSiNoExiste(creado.aLocal())
+            } catch (e: Exception) {
+                Log.e("ACIS_GESTION", "No se pudo crear el equipo", e)
+                avisarError("No se pudo guardar el equipo. Revisa tu conexión.")
+            }
         }
     }
 

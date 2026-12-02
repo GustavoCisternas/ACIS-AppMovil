@@ -56,8 +56,6 @@ import com.example.ejercicio.screens.ConsentimientoScreen
 import com.example.ejercicio.viewmodel.AuthViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
-import com.example.ejercicio.data.OrdenRemota
-import com.example.ejercicio.data.OrdenesRemotasRepository
 
 import com.example.ejercicio.screens.NotificacionesScreen
 import com.example.ejercicio.screens.RutaSugeridaScreen
@@ -83,23 +81,6 @@ class MainActivity : ComponentActivity() {
             // LaunchedEffect(Unit) {
 //     RetencionDatos.purgar(applicationContext)
 // }
-
-            LaunchedEffect(Unit) {
-                try {
-                    val repo = OrdenesRemotasRepository()
-                    repo.crear(
-                        OrdenRemota(
-                            cliente = "Prueba", direccion = "Calle 1", tipo = "Preventivo",
-                            prioridad = "Alta", tecnico = "tecnico1",
-                            descripcion = "Test Supabase",
-                            fechaCreacion = System.currentTimeMillis()
-                        )
-                    )
-                    android.util.Log.d("SUPABASE", "Ordenes: ${repo.listar()}")
-                } catch (e: Exception) {
-                    android.util.Log.e("SUPABASE", "Error", e)
-                }
-            }
 
             LaunchedEffect(Unit) {
                 while (true) {
@@ -300,8 +281,6 @@ class MainActivity : ComponentActivity() {
                     composable(route = "disponibilidad") {
                         DisponibilidadScreen(navController)
                     }
-
-
 
 
                 }
